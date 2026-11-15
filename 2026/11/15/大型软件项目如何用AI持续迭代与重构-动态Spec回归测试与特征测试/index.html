@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/goldfish.jpg">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/goldfish.jpg">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha256-4Lad8m4ZWW1Lgb9+sMVLYEfnIh7BjV1NQMEe79Pviks=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"iamyuzhe.github.io","root":"/","images":"/images","scheme":"Muse","darkmode":true,"version":"8.29.1","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":true,"style":null,"show_result":true},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false,"trigger":"auto"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="根据知乎知学堂课程的完整演示，整理大型软件项目进入持续迭代后，如何动态维护 Spec 与测试、排查 AI 模块数据链路，并用特征测试约束遗留系统重构。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="大型软件项目如何用 AI 持续迭代与重构：动态 Spec、回归测试与特征测试">
+<meta property="og:url" content="https://iamyuzhe.github.io/2026/11/15/%E5%A4%A7%E5%9E%8B%E8%BD%AF%E4%BB%B6%E9%A1%B9%E7%9B%AE%E5%A6%82%E4%BD%95%E7%94%A8AI%E6%8C%81%E7%BB%AD%E8%BF%AD%E4%BB%A3%E4%B8%8E%E9%87%8D%E6%9E%84-%E5%8A%A8%E6%80%81Spec%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E4%B8%8E%E7%89%B9%E5%BE%81%E6%B5%8B%E8%AF%95/index.html">
+<meta property="og:site_name" content="Andrew 的个人博客">
+<meta property="og:description" content="根据知乎知学堂课程的完整演示，整理大型软件项目进入持续迭代后，如何动态维护 Spec 与测试、排查 AI 模块数据链路，并用特征测试约束遗留系统重构。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-11-15T00:50:00.000Z">
+<meta property="article:modified_time" content="2026-11-15T00:41:31.517Z">
+<meta property="article:author" content="Andrew Yu">
+<meta property="article:tag" content="AI Coding">
+<meta property="article:tag" content="Coding Agent">
+<meta property="article:tag" content="SpecDD">
+<meta property="article:tag" content="TDD">
+<meta property="article:tag" content="特征测试">
+<meta property="article:tag" content="遗留系统">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://iamyuzhe.github.io/2026/11/15/%E5%A4%A7%E5%9E%8B%E8%BD%AF%E4%BB%B6%E9%A1%B9%E7%9B%AE%E5%A6%82%E4%BD%95%E7%94%A8AI%E6%8C%81%E7%BB%AD%E8%BF%AD%E4%BB%A3%E4%B8%8E%E9%87%8D%E6%9E%84-%E5%8A%A8%E6%80%81Spec%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E4%B8%8E%E7%89%B9%E5%BE%81%E6%B5%8B%E8%AF%95/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://iamyuzhe.github.io/2026/11/15/%E5%A4%A7%E5%9E%8B%E8%BD%AF%E4%BB%B6%E9%A1%B9%E7%9B%AE%E5%A6%82%E4%BD%95%E7%94%A8AI%E6%8C%81%E7%BB%AD%E8%BF%AD%E4%BB%A3%E4%B8%8E%E9%87%8D%E6%9E%84-%E5%8A%A8%E6%80%81Spec%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E4%B8%8E%E7%89%B9%E5%BE%81%E6%B5%8B%E8%AF%95/","path":"2026/11/15/大型软件项目如何用AI持续迭代与重构-动态Spec回归测试与特征测试/","title":"大型软件项目如何用 AI 持续迭代与重构：动态 Spec、回归测试与特征测试"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>大型软件项目如何用 AI 持续迭代与重构：动态 Spec、回归测试与特征测试 | Andrew 的个人博客</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+  <script async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<link rel="alternate" href="/atom.xml" title="Andrew 的个人博客" type="application/atom+xml">
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-search popup-trigger" aria-label="搜索" role="button">
+      <i class="fa fa-search fa-fw fa-lg"></i>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Andrew 的个人博客</p>
+      <i class="logo-line"></i>
+    </a>
+      <p class="site-subtitle" itemprop="description">技术与生活</p>
+  </div>
+
+  <div class="site-nav-toggle" aria-label="切换导航栏" role="button">
+      <i class="fa fa-ellipsis fa-fw fa-lg"></i>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-categories"><a href="/category/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-tags"><a href="/tag/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-项目"><a href="/project/" rel="section"><i class="fa fa-code fa-fw"></i>项目</a></li><li class="menu-item menu-item-友链"><a href="/link/" rel="section"><i class="fa fa-link fa-fw"></i>友链</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  
+  <template id="search-popup-template"><div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div></template>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E3%80%81%E6%8E%A2%E7%B4%A2%E5%BC%8F%E5%BC%80%E5%8F%91%E4%B8%8E-SpecDD-%E5%B9%B6%E4%B8%8D%E5%86%B2%E7%AA%81"><span class="nav-number">1.</span> <span class="nav-text">一、探索式开发与 SpecDD 并不冲突</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8C%E3%80%81Git-%E8%AE%B0%E5%BD%95%E5%AE%9E%E7%8E%B0%E4%BA%8B%E5%AE%9E%EF%BC%8CSpec-%E8%AE%B0%E5%BD%95%E8%AE%BE%E8%AE%A1%E4%BA%8B%E5%AE%9E"><span class="nav-number">2.</span> <span class="nav-text">二、Git 记录实现事实，Spec 记录设计事实</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%89%E3%80%81%E6%8A%8A-Spec-%E4%BB%8E%E9%9D%99%E6%80%81%E6%96%87%E6%A1%A3%E6%94%B9%E6%88%90%E7%8A%B6%E6%80%81%E6%9C%BA"><span class="nav-number">3.</span> <span class="nav-text">三、把 Spec 从静态文档改成状态机</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9B%9B%E3%80%81%E7%94%A8%E9%A1%B9%E7%9B%AE%E8%A7%84%E5%88%99%E7%BA%A6%E6%9D%9F%E6%AF%8F%E4%B8%80%E4%B8%AA%E6%96%B0%E4%BC%9A%E8%AF%9D"><span class="nav-number">4.</span> <span class="nav-text">四、用项目规则约束每一个新会话</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%94%E3%80%81%E6%B5%8B%E8%AF%95%E5%BA%93%E4%B9%9F%E9%9C%80%E8%A6%81%E5%8F%AF%E6%8C%81%E7%BB%AD%E7%BB%B4%E6%8A%A4"><span class="nav-number">5.</span> <span class="nav-text">五、测试库也需要可持续维护</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AD%E3%80%81%E5%85%A8%E9%87%8F%E5%9B%9E%E5%BD%92%E4%B8%8D%E6%98%AF%E5%8E%8B%E5%8A%9B%E6%B5%8B%E8%AF%95"><span class="nav-number">6.</span> <span class="nav-text">六、全量回归不是压力测试</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%83%E3%80%81%E6%8E%92%E6%9F%A5-AI-%E6%A8%A1%E5%9D%97%EF%BC%8C%E8%A6%81%E5%85%88%E7%94%BB%E6%95%B0%E6%8D%AE%E9%93%BE%E8%B7%AF"><span class="nav-number">7.</span> <span class="nav-text">七、排查 AI 模块，要先画数据链路</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AB%E3%80%81Skill-%E7%9A%84%E4%BB%B7%E5%80%BC%E6%98%AF%E5%9B%BA%E5%8C%96%E9%9D%9E%E5%85%B1%E8%AF%86%E6%B5%81%E7%A8%8B"><span class="nav-number">8.</span> <span class="nav-text">八、Skill 的价值是固化非共识流程</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B9%9D%E3%80%81%E6%B2%A1%E6%9C%89-Spec-%E5%92%8C%E6%B5%8B%E8%AF%95%E7%9A%84%E6%97%A7%E9%A1%B9%E7%9B%AE%EF%BC%8C%E5%85%88%E5%81%9A%E7%89%B9%E5%BE%81%E6%B5%8B%E8%AF%95"><span class="nav-number">9.</span> <span class="nav-text">九、没有 Spec 和测试的旧项目，先做特征测试</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8D%81%E3%80%81%E7%89%B9%E5%BE%81%E6%B5%8B%E8%AF%95%E4%B8%8D%E6%98%AF%E9%87%8D%E6%9E%84%E5%AE%8C%E6%88%90%E8%AF%81%E6%98%8E"><span class="nav-number">10.</span> <span class="nav-text">十、特征测试不是重构完成证明</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-%E5%AE%83%E4%B8%8D%E8%83%BD%E4%BF%9D%E8%AF%81%E8%A6%86%E7%9B%96%E6%89%80%E6%9C%89%E8%A1%8C%E4%B8%BA"><span class="nav-number">10.1.</span> <span class="nav-text">1. 它不能保证覆盖所有行为</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-%E5%AE%83%E5%8F%AF%E8%83%BD%E4%BF%9D%E7%95%99%E5%8E%86%E5%8F%B2%E7%BC%BA%E9%99%B7"><span class="nav-number">10.2.</span> <span class="nav-text">2. 它可能保留历史缺陷</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-%E5%AE%83%E8%A6%81%E6%B1%82%E8%83%BD%E5%A4%9F%E8%A7%82%E5%AF%9F%E6%97%A7%E7%B3%BB%E7%BB%9F"><span class="nav-number">10.3.</span> <span class="nav-text">3. 它要求能够观察旧系统</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-%E5%AE%83%E4%B8%8D%E6%94%AF%E6%8C%81%E2%80%9C%E5%A4%A7%E7%88%86%E7%82%B8%E5%BC%8F%E2%80%9D%E6%9B%BF%E6%8D%A2"><span class="nav-number">10.4.</span> <span class="nav-text">4. 它不支持“大爆炸式”替换</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8D%81%E4%B8%80%E3%80%81%E4%B8%80%E5%A5%97%E5%8F%AF%E6%89%A7%E8%A1%8C%E7%9A%84%E6%8C%81%E7%BB%AD%E8%BF%AD%E4%BB%A3%E6%B5%81%E7%A8%8B"><span class="nav-number">11.</span> <span class="nav-text">十一、一套可执行的持续迭代流程</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%96%B0%E9%9C%80%E6%B1%82"><span class="nav-number">11.1.</span> <span class="nav-text">新需求</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Bug-%E4%BF%AE%E5%A4%8D"><span class="nav-number">11.2.</span> <span class="nav-text">Bug 修复</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%81%97%E7%95%99%E7%B3%BB%E7%BB%9F%E9%87%8D%E6%9E%84"><span class="nav-number">11.3.</span> <span class="nav-text">遗留系统重构</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%80%BB%E7%BB%93"><span class="nav-number">12.</span> <span class="nav-text">总结</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="nav-number">13.</span> <span class="nav-text">参考资料</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Andrew Yu"
+      src="/images/goldfish.jpg">
+  <p class="site-author-name" itemprop="name">Andrew Yu</p>
+  <div class="site-description" itemprop="description">分享技术，记录生活……</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">34</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/category/">
+        <span class="site-state-item-count">9</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tag/">
+        <span class="site-state-item-count">83</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/iamyuzhe" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;iamyuzhe" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://iamyuzhe.github.io/2026/11/15/%E5%A4%A7%E5%9E%8B%E8%BD%AF%E4%BB%B6%E9%A1%B9%E7%9B%AE%E5%A6%82%E4%BD%95%E7%94%A8AI%E6%8C%81%E7%BB%AD%E8%BF%AD%E4%BB%A3%E4%B8%8E%E9%87%8D%E6%9E%84-%E5%8A%A8%E6%80%81Spec%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E4%B8%8E%E7%89%B9%E5%BE%81%E6%B5%8B%E8%AF%95/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/goldfish.jpg">
+      <meta itemprop="name" content="Andrew Yu">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Andrew 的个人博客">
+      <meta itemprop="description" content="分享技术，记录生活……">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="大型软件项目如何用 AI 持续迭代与重构：动态 Spec、回归测试与特征测试 | Andrew 的个人博客">
+      <meta itemprop="description" content="根据知乎知学堂课程的完整演示，整理大型软件项目进入持续迭代后，如何动态维护 Spec 与测试、排查 AI 模块数据链路，并用特征测试约束遗留系统重构。">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          大型软件项目如何用 AI 持续迭代与重构：动态 Spec、回归测试与特征测试
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-11-15 08:50:00" itemprop="dateCreated datePublished" datetime="2026-11-15T08:50:00+08:00">2026-11-15</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/software-engineering/" itemprop="url" rel="index"><span itemprop="name">software-engineering</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+</div>
+
+            <div class="post-description">根据知乎知学堂课程的完整演示，整理大型软件项目进入持续迭代后，如何动态维护 Spec 与测试、排查 AI 模块数据链路，并用特征测试约束遗留系统重构。</div>
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>Coding Agent 能根据一份 Spec 完成首版开发，但大型软件项目真正困难的部分往往从第二次修改才开始。</p>
+<p>需求会继续变化，测试数量会持续增长，历史决策逐渐散落在对话、代码和提交记录里；旧项目还可能没有 Spec、没有测试，甚至没人能解释某段代码为什么存在。如果仍然依赖单次会话里的上下文，Agent 每次都要重新猜测项目状态，改得越快，失控也可能越快。</p>
+<p>这篇文章整理自知乎知学堂课程 <strong>《大型软件项目的 AI 开发与 AI 重构》</strong>。它是《大厂优秀工程师使用 AI Coding 的最新方法与经验》的后续课程，重点不再是如何完成首次开发，而是三个更长期的问题：[cite:1]</p>
+<ol>
+<li>如何让 Spec 和测试跟随项目持续演进；</li>
+<li>如何系统排查包含大模型的业务链路；</li>
+<li>如何用特征测试重构缺少文档和测试的遗留项目。</li>
+</ol>
+<span id="more"></span>
+
+<h2 id="一、探索式开发与-SpecDD-并不冲突"><a href="#一、探索式开发与-SpecDD-并不冲突" class="headerlink" title="一、探索式开发与 SpecDD 并不冲突"></a>一、探索式开发与 SpecDD 并不冲突</h2><p>课程从一个常见质疑开始：独立开发者或探索型项目只有一句话想法，需求会在开发中不断变化，是否应该跳过 SpecDD，先让 AI 做出原型？</p>
+<p>答案不是简单的“应该”或“不应该”，因为这个问题混淆了两件事：</p>
+<ul>
+<li><strong>需求是否已经明确</strong>：决定 Spec 中可以写到什么程度；</li>
+<li><strong>是否记录当前认知</strong>：决定项目能否在后续迭代中保持连续性。</li>
+</ul>
+<p>Spec 不是要求人在动手前写完一份不会变化的规格书。它首先是一套澄清框架，用来记录当前已经确认的目标、仍未确定的问题、被否定的方向和下一步验证方式。</p>
+<p>一句话需求仍然可以作为起点：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">一句话想法</span><br><span class="line">    ↓</span><br><span class="line">Agent 提问与方案探索</span><br><span class="line">    ↓</span><br><span class="line">记录当前假设、约束和待验证问题</span><br><span class="line">    ↓</span><br><span class="line">快速实现并获得真实反馈</span><br><span class="line">    ↓</span><br><span class="line">更新 Spec</span><br></pre></td></tr></table></figure>
+
+<p>探索过程中被证伪的方向也不是无效信息。只要把结论保存下来，它就能防止新会话、其他开发者或另一个 Agent 重复踩坑。</p>
+<p>因此，快速原型与 SpecDD 不是两条互斥路线。真正的区别在于：原型是一次性产物，还是项目认知不断积累的载体。</p>
+<h2 id="二、Git-记录实现事实，Spec-记录设计事实"><a href="#二、Git-记录实现事实，Spec-记录设计事实" class="headerlink" title="二、Git 记录实现事实，Spec 记录设计事实"></a>二、Git 记录实现事实，Spec 记录设计事实</h2><p>课程提出了一个很实用的区分：</p>
+<table>
+<thead>
+<tr>
+<th>记录对象</th>
+<th>主要回答的问题</th>
+<th>典型内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Git</td>
+<td>实现发生了什么变化</td>
+<td>修改了哪些文件、增加了哪些函数、删除了哪些代码</td>
+</tr>
+<tr>
+<td>Spec</td>
+<td>为什么做出这些变化</td>
+<td>用户是谁、场景是什么、为什么改变方案、哪些约束不能破坏</td>
+</tr>
+</tbody></table>
+<p>Git 官方文档把仓库历史描述为一组相互关联的项目快照；每个提交可以记录谁做了修改、修改了什么以及提交说明。[cite:2] 但代码差异天然更擅长表达 <strong>How</strong>，未必能完整保存业务层的 <strong>Why</strong>。</p>
+<p>例如，Git 可以显示系统从“共用一份直播记录”改成“每个直播间独立存档”，却不一定能解释这次修改源于哪个真实场景、为什么不能共用，以及对历史数据有什么兼容要求。</p>
+<p>长期项目需要同时保留两类事实：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">Spec：设计事实与决策上下文</span><br><span class="line">  │</span><br><span class="line">  ├── 驱动实现</span><br><span class="line">  └── 派生验收与测试</span><br><span class="line"></span><br><span class="line">Git：实现事实与版本历史</span><br></pre></td></tr></table></figure>
+
+<p>二者不是替代关系。Spec 没有版本管理，历史决策容易丢失；Git 没有设计上下文，后续参与者只能从代码反推意图。</p>
+<h2 id="三、把-Spec-从静态文档改成状态机"><a href="#三、把-Spec-从静态文档改成状态机" class="headerlink" title="三、把 Spec 从静态文档改成状态机"></a>三、把 Spec 从静态文档改成状态机</h2><p>首次开发时，把 Spec 放进仓库已经足够；进入持续迭代后，还需要让它反映执行状态。</p>
+<p>课程演示了一种简单目录结构：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">spec/</span><br><span class="line">├── planned/</span><br><span class="line">├── developing/</span><br><span class="line">├── implemented/</span><br><span class="line">└── discarded/</span><br></pre></td></tr></table></figure>
+
+<p>一项需求从提出到结束，会沿着状态迁移：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">Planned → Developing → Implemented</span><br><span class="line">    └───────────────→ Discarded</span><br></pre></td></tr></table></figure>
+
+<p>每份 Spec 还可以记录：</p>
+<ul>
+<li>当前目标和非目标；</li>
+<li>状态与责任人；</li>
+<li>创建和更新时间；</li>
+<li>关键方案与限制；</li>
+<li>验收条件；</li>
+<li>变更记录；</li>
+<li>被否定方案及原因；</li>
+<li>对应提交、测试和发布记录。</li>
+</ul>
+<p>目录名称不是重点，也可以使用 Markdown 元数据或外部项目管理工具。关键是让人和 Agent 都能快速回答：</p>
+<ol>
+<li>哪些需求还在规划；</li>
+<li>哪些正在实施；</li>
+<li>哪些已经上线；</li>
+<li>哪些被放弃，以及为什么；</li>
+<li>当前修改应该更新现有 Spec，还是创建新 Spec。</li>
+</ol>
+<p>当项目进入多人协作，仅靠目录就不够了。Spec 仍可作为仓库内的事实来源，但任务认领、评审、责任人和并发冲突通常需要 Git 分支、Issue 或项目管理系统共同处理。</p>
+<h2 id="四、用项目规则约束每一个新会话"><a href="#四、用项目规则约束每一个新会话" class="headerlink" title="四、用项目规则约束每一个新会话"></a>四、用项目规则约束每一个新会话</h2><p>动态目录只保存状态，还需要一套稳定规则告诉 Agent 应该如何使用这些状态。</p>
+<p>课程现场把规则写入项目级说明文件，核心约束包括：</p>
+<figure class="highlight markdown"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="section">## 项目规则</span></span><br><span class="line"></span><br><span class="line"><span class="bullet">-</span> 所有新功能和需求变更必须更新 Spec。</span><br><span class="line"><span class="bullet">-</span> 开发开始前，将对应 Spec 标记为 Developing。</span><br><span class="line"><span class="bullet">-</span> 功能完成后补充或更新测试。</span><br><span class="line"><span class="bullet">-</span> 任务结束前运行全部历史测试。</span><br><span class="line"><span class="bullet">-</span> Spec 状态变化时维护变更记录。</span><br><span class="line"><span class="bullet">-</span> Bug 修复必须增加可复现该问题的回归测试。</span><br></pre></td></tr></table></figure>
+
+<p>不同 Coding Agent 使用的文件名可能不同。以 Codex 为例，官方支持通过 <code>/init</code> 为项目生成 <code>AGENTS.md</code>，用于保存项目说明和工作约束。[cite:3]</p>
+<p>这类文件更接近项目级系统提示，而不是某次会话中的临时 Prompt。每个新会话启动后都能获得同一组规则，减少“这一轮记得写测试，下一轮又忘了”的随机性。</p>
+<p>但规则不能只写抽象口号。“保证质量”“遵循最佳实践”几乎无法验收。有效规则应该能直接映射为动作：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">抽象要求：不要破坏历史功能</span><br><span class="line">可执行规则：提交前运行全部历史测试，并报告失败项</span><br><span class="line"></span><br><span class="line">抽象要求：维护项目进度</span><br><span class="line">可执行规则：开发前移动 Spec 状态，完成后记录变更和验证结果</span><br></pre></td></tr></table></figure>
+
+<h2 id="五、测试库也需要可持续维护"><a href="#五、测试库也需要可持续维护" class="headerlink" title="五、测试库也需要可持续维护"></a>五、测试库也需要可持续维护</h2><p>当项目只有几十个测试时，一个 <code>tests/</code> 目录可能足够；达到数百或数千个测试后，测试本身也会成为需要治理的资产。</p>
+<p>可以按业务主题和模块组织：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">tests/</span><br><span class="line">├── room_archive/</span><br><span class="line">│   ├── test_isolation.py</span><br><span class="line">│   └── test_history.py</span><br><span class="line">├── comment_stream/</span><br><span class="line">│   ├── test_capture.py</span><br><span class="line">│   └── test_reconnect.py</span><br><span class="line">└── ai_assistant/</span><br><span class="line">    ├── test_prompt_context.py</span><br><span class="line">    └── test_time_queries.py</span><br></pre></td></tr></table></figure>
+
+<p>这种结构不只是方便人查找，也有利于 Agent 渐进读取上下文。Agent Skills 的开放规范采用相同思想：启动时只暴露名称和描述，任务匹配后再加载完整说明和所需资源，避免一次性把全部信息塞进上下文。[cite:4]</p>
+<p>项目资料也可以按同样原则分层：</p>
+<ol>
+<li>根目录规则告诉 Agent 去哪里找；</li>
+<li>目录结构暴露主题和模块；</li>
+<li>当前任务只读取相关 Spec、测试和代码；</li>
+<li>需要时再追踪历史提交与详细资料。</li>
+</ol>
+<p>信息越多不一定越消耗上下文。没有结构的信息才会迫使 Agent 反复扫描整个仓库。</p>
+<h2 id="六、全量回归不是压力测试"><a href="#六、全量回归不是压力测试" class="headerlink" title="六、全量回归不是压力测试"></a>六、全量回归不是压力测试</h2><p>课程中多次出现两个容易混淆的概念。</p>
+<p><strong>全量回归测试</strong>用于确认本次修改没有破坏既有行为。它关注功能正确性，通常应该成为每项修改的收尾动作。</p>
+<p><strong>压力测试</strong>用于验证特定资源条件和业务流量下的容量、延迟与稳定性。它必须带有明确业务假设，例如并发人数、请求模型、机器配置和可接受延迟。</p>
+<p>二者解决的问题不同：</p>
+<table>
+<thead>
+<tr>
+<th>测试类型</th>
+<th>核心问题</th>
+<th>是否应默认执行</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>新增功能测试</td>
+<td>新行为是否符合 Spec</td>
+<td>是</td>
+</tr>
+<tr>
+<td>Bug 回归测试</td>
+<td>已修复问题是否会再次出现</td>
+<td>是</td>
+</tr>
+<tr>
+<td>全量回归测试</td>
+<td>历史功能是否被本次修改破坏</td>
+<td>是</td>
+</tr>
+<tr>
+<td>冒烟测试</td>
+<td>关键路径是否基本可运行</td>
+<td>通常是</td>
+</tr>
+<tr>
+<td>压力测试</td>
+<td>指定负载下系统能否满足容量目标</td>
+<td>需要单独设计</td>
+</tr>
+</tbody></table>
+<p>让 Agent “做压力测试”而不提供业务规模，往往只能得到任意数字和缺乏意义的脚本。压力测试不是 TDD 的默认组成部分，也不能替代功能回归。</p>
+<h2 id="七、排查-AI-模块，要先画数据链路"><a href="#七、排查-AI-模块，要先画数据链路" class="headerlink" title="七、排查 AI 模块，要先画数据链路"></a>七、排查 AI 模块，要先画数据链路</h2><p>课程沿用了上一节“直播间评论助手”的真实问题：采集和存储中明明存在评论时间，但 AI 助理无法回答“哪个时间段表现更好”。</p>
+<p>如果直接修改 Prompt，很容易把问题归咎于模型能力。更可靠的方法是按数据流逐层检查：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">直播间评论</span><br><span class="line">    ↓</span><br><span class="line">采集层：是否取得时间</span><br><span class="line">    ↓</span><br><span class="line">存储层：是否保存时间</span><br><span class="line">    ↓</span><br><span class="line">序列化：是否把时间组装进模型输入</span><br><span class="line">    ↓</span><br><span class="line">Prompt：字段含义是否清楚</span><br><span class="line">    ↓</span><br><span class="line">模型回答</span><br></pre></td></tr></table></figure>
+
+<p>现场排查得到的结果是：</p>
+<table>
+<thead>
+<tr>
+<th>环节</th>
+<th>时间信息</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>数据采集</td>
+<td>存在</td>
+</tr>
+<tr>
+<td>本地存储</td>
+<td>存在</td>
+</tr>
+<tr>
+<td>页面展示</td>
+<td>存在</td>
+</tr>
+<tr>
+<td>模型输入序列化</td>
+<td>丢失</td>
+</tr>
+<tr>
+<td>Prompt</td>
+<td>不存在</td>
+</tr>
+</tbody></table>
+<p>根因不是模型不会理解时间，而是模型从未拿到时间。</p>
+<p>这类问题应该优先验证四件事：</p>
+<ol>
+<li>原始数据是否存在；</li>
+<li>每次转换后字段是否保留；</li>
+<li>最终 Prompt 实际包含什么；</li>
+<li>模型输出是否受到路由、工具或后处理影响。</li>
+</ol>
+<p>只有链路完整、输入正确后，才应该讨论模型选择、Prompt 措辞或采样参数。否则所谓“调优”只是在错误层级反复试错。</p>
+<h2 id="八、Skill-的价值是固化非共识流程"><a href="#八、Skill-的价值是固化非共识流程" class="headerlink" title="八、Skill 的价值是固化非共识流程"></a>八、Skill 的价值是固化非共识流程</h2><p>课程使用一个专门的 Agent Skill 排查 AI 模块。它没有替代模型推理，而是强制 Agent 按固定顺序完成链路梳理、Prompt 组成分析、根因定位和修复建议。</p>
+<p>这揭示了 Skill 的适用边界：</p>
+<ul>
+<li><strong>模型已经广泛掌握的共识方法</strong>：直接使用术语通常就能激活完整知识，例如 TDD、特征测试；</li>
+<li><strong>较新、组织内部或高度特定的方法</strong>：需要通过 Skill 注入流程、检查项和工具使用方式；</li>
+<li><strong>必须稳定执行的机械步骤</strong>：适合进一步固化为脚本。</li>
+</ul>
+<p>OpenAI 的 Skill 编写指南也强调，应只补充模型尚不知道的知识，并根据任务脆弱程度选择不同自由度：开放性任务使用文字指导，存在首选模式时使用伪代码或参数化脚本，容易出错且要求一致的流程则使用低自由度脚本。[cite:5]</p>
+<p>因此，Skill 不是“更多提示词”，而是可复用的工程程序：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">触发条件</span><br><span class="line">  + 固定分析顺序</span><br><span class="line">  + 领域检查项</span><br><span class="line">  + 工具与脚本</span><br><span class="line">  + 完成标准</span><br></pre></td></tr></table></figure>
+
+<h2 id="九、没有-Spec-和测试的旧项目，先做特征测试"><a href="#九、没有-Spec-和测试的旧项目，先做特征测试" class="headerlink" title="九、没有 Spec 和测试的旧项目，先做特征测试"></a>九、没有 Spec 和测试的旧项目，先做特征测试</h2><p>课程最后处理了最棘手的场景：一个线上运行的遗留项目，只有源代码，没有可靠文档和测试，现在需要更换语言或整体重构。</p>
+<p>直接让 Agent “阅读旧代码并重写”存在一个根本问题：无法证明新实现保留了旧系统的关键行为。</p>
+<p>课程建议先做 <strong>特征测试（Characterization Test）</strong>。它不是先判断旧行为是否合理，而是先捕获系统当前实际表现，把这些表现变成可执行基线：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">扫描现有代码和入口</span><br><span class="line">    ↓</span><br><span class="line">识别角色、场景与关键行为</span><br><span class="line">    ↓</span><br><span class="line">为当前行为编写特征测试</span><br><span class="line">    ↓</span><br><span class="line">从测试反推功能清单和 Spec</span><br><span class="line">    ↓</span><br><span class="line">以测试约束新实现</span><br><span class="line">    ↓</span><br><span class="line">对比新旧系统并逐步切换</span><br></pre></td></tr></table></figure>
+
+<p>Michael Feathers 将缺少自动化测试的代码视为遗留代码的一种关键特征；相关工程实践把特征测试用于固定系统“现在做什么”，以便在修改结构时及时发现行为变化。[cite:6]</p>
+<p>特征测试与普通功能测试的关注点不同：</p>
+<table>
+<thead>
+<tr>
+<th>测试</th>
+<th>基准</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>功能测试</td>
+<td>系统应该做什么</td>
+</tr>
+<tr>
+<td>特征测试</td>
+<td>系统当前实际做什么</td>
+</tr>
+</tbody></table>
+<p>这种区别非常重要。遗留系统可能包含不合理行为，甚至包含 Bug。特征测试的第一阶段仍可能把它们一并固定下来，因为此时目标是建立可比较基线，而不是同时完成重构和业务修正。</p>
+<h2 id="十、特征测试不是重构完成证明"><a href="#十、特征测试不是重构完成证明" class="headerlink" title="十、特征测试不是重构完成证明"></a>十、特征测试不是重构完成证明</h2><p>特征测试提供安全网，但它有明确边界。</p>
+<h3 id="1-它不能保证覆盖所有行为"><a href="#1-它不能保证覆盖所有行为" class="headerlink" title="1. 它不能保证覆盖所有行为"></a>1. 它不能保证覆盖所有行为</h3><p>Agent 可以根据代码入口、角色和典型流程生成测试，但仍可能漏掉罕见分支、外部依赖、数据迁移和隐式运维规则。人需要审查测试用例清单，并用生产观测、历史故障和业务规则补充。</p>
+<h3 id="2-它可能保留历史缺陷"><a href="#2-它可能保留历史缺陷" class="headerlink" title="2. 它可能保留历史缺陷"></a>2. 它可能保留历史缺陷</h3><p>先复刻行为，再修复缺陷，通常比同时改变结构和语义更容易定位问题。已知缺陷应该明确标记，在新旧行为一致后单独建立修复 Spec 和测试。</p>
+<h3 id="3-它要求能够观察旧系统"><a href="#3-它要求能够观察旧系统" class="headerlink" title="3. 它要求能够观察旧系统"></a>3. 它要求能够观察旧系统</h3><p>特征测试不是逆向破解。它假设团队拥有源代码或可合法观察的系统接口，并能够运行旧实现、构造输入和读取输出。</p>
+<h3 id="4-它不支持“大爆炸式”替换"><a href="#4-它不支持“大爆炸式”替换" class="headerlink" title="4. 它不支持“大爆炸式”替换"></a>4. 它不支持“大爆炸式”替换</h3><p>真正的系统级重构不应先删除旧代码，再等待新代码一次完成。更稳妥的做法是让 V1 与 V2 并行存在，持续比较关键行为，逐步切换流量，确认稳定后再下线旧版本。Martin Fowler 对 Strangler Fig 的描述同样强调以渐进方式替代遗留系统，而不是一次性整体切换。[cite:7]</p>
+<h2 id="十一、一套可执行的持续迭代流程"><a href="#十一、一套可执行的持续迭代流程" class="headerlink" title="十一、一套可执行的持续迭代流程"></a>十一、一套可执行的持续迭代流程</h2><p>结合课程演示，可以把大型 AI Coding 项目的日常工作整理为以下闭环。</p>
+<h3 id="新需求"><a href="#新需求" class="headerlink" title="新需求"></a>新需求</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">原始想法</span><br><span class="line">  → Plan 模式澄清</span><br><span class="line">  → 新建或更新 Spec</span><br><span class="line">  → 标记 Developing</span><br><span class="line">  → 派生测试</span><br><span class="line">  → 实现</span><br><span class="line">  → 全量回归</span><br><span class="line">  → 真实验收</span><br><span class="line">  → 标记 Implemented</span><br><span class="line">  → 提交 Git</span><br></pre></td></tr></table></figure>
+
+<h3 id="Bug-修复"><a href="#Bug-修复" class="headerlink" title="Bug 修复"></a>Bug 修复</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">复现问题</span><br><span class="line">  → 沿数据链路定位根因</span><br><span class="line">  → 增加失败测试</span><br><span class="line">  → 修改实现</span><br><span class="line">  → 运行定向测试</span><br><span class="line">  → 运行全量回归</span><br><span class="line">  → 更新 Spec 与变更记录</span><br></pre></td></tr></table></figure>
+
+<h3 id="遗留系统重构"><a href="#遗留系统重构" class="headerlink" title="遗留系统重构"></a>遗留系统重构</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">保留旧系统</span><br><span class="line">  → 建立特征测试</span><br><span class="line">  → 审查行为和功能清单</span><br><span class="line">  → 反向补齐 Spec</span><br><span class="line">  → 开发新实现</span><br><span class="line">  → 持续对比 V1/V2</span><br><span class="line">  → 渐进切换</span><br><span class="line">  → 下线旧版本</span><br></pre></td></tr></table></figure>
+
+<p>无论是哪种任务，最后都应该能回答：</p>
+<ul>
+<li>为什么要改；</li>
+<li>当前改到哪里；</li>
+<li>哪些行为不能变化；</li>
+<li>用什么证据证明修改正确；</li>
+<li>失败后如何回退；</li>
+<li>下一次会话从哪里继续。</li>
+</ul>
+<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>大型软件项目中的 AI 开发，不是让 Agent 一次生成更多代码，而是让项目在连续变化中仍然可理解、可验证、可恢复。</p>
+<p>动态 Spec 保存设计事实和项目状态，Git 保存实现历史，测试锁定已知行为，项目规则让新会话遵循相同流程，Skill 则把尚未成为模型共识的专业方法固化下来。面对没有文档和测试的遗留系统，特征测试先建立行为基线，再让重构进入可比较、可渐进切换的轨道。</p>
+<p>最终需要维护的不是一段完美 Prompt，而是一套持续反馈系统：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">需求与问题</span><br><span class="line">    ↓</span><br><span class="line">动态 Spec</span><br><span class="line">    ↓</span><br><span class="line">实现与测试</span><br><span class="line">    ↓</span><br><span class="line">真实运行反馈</span><br><span class="line">    ↓</span><br><span class="line">更新规则、Spec 与回归基线</span><br><span class="line">    └─────────────── 回到下一轮</span><br></pre></td></tr></table></figure>
+
+<p>当 Coding Agent 的生成能力越来越强，工程质量更依赖人能否定义状态、建立证据并管理变化。</p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.zhihu.com/xen/market/training/training-video/2043036294981357731/2045902563904599982">知乎知学堂：大型软件项目的 AI 开发与 AI 重构</a></p>
+<p>[cite:2] <a href="https://git-scm.com/docs/user-manual/2.48.0">Git User Manual：Understanding History</a></p>
+<p>[cite:3] <a href="https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan">OpenAI Help Center：Using Codex with your ChatGPT plan</a></p>
+<p>[cite:4] <a href="https://agentskills.io/specification">Agent Skills：Specification</a></p>
+<p>[cite:5] <a href="https://github.com/openai/skills/blob/main/skills/.system/skill-creator/SKILL.md">OpenAI Skills：Skill Creator</a></p>
+<p>[cite:6] <a href="https://www.ibm.com/think/topics/legacy-code">IBM：What Is Legacy Code?</a></p>
+<p>[cite:7] <a href="https://martinfowler.com/bliki/StranglerFigApplication.html">Martin Fowler：Strangler Fig</a></p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/AI-Coding/" rel="tag"># AI Coding</a>
+              <a href="/tags/SpecDD/" rel="tag"># SpecDD</a>
+              <a href="/tags/TDD/" rel="tag"># TDD</a>
+              <a href="/tags/Coding-Agent/" rel="tag"># Coding Agent</a>
+              <a href="/tags/%E7%89%B9%E5%BE%81%E6%B5%8B%E8%AF%95/" rel="tag"># 特征测试</a>
+              <a href="/tags/%E9%81%97%E7%95%99%E7%B3%BB%E7%BB%9F/" rel="tag"># 遗留系统</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/11/14/Super-agent%E6%9E%B6%E6%9E%84-%E4%BB%8E%E5%8D%95Session%E5%88%B0%E6%8C%81%E7%BB%AD%E5%9C%A8%E7%BA%BF%E7%9A%84%E8%87%AA%E4%B8%BB%E5%8D%8F%E4%BD%9C%E8%80%85/" rel="prev" title="Super-agent 架构：从单 Session 到持续在线的自主协作者">
+                  <i class="fa fa-angle-left"></i> Super-agent 架构：从单 Session 到持续在线的自主协作者
+                </a>
+            </div>
+            <div class="post-nav-item">
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2016 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">Andrew Yu</span>
+  </div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/muse/" rel="noopener" target="_blank">NexT.Muse</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>
