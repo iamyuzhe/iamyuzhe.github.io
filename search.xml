@@ -1100,6 +1100,325 @@
       </tags>
   </entry>
   <entry>
+    <title>Agent 自主规划：ReAct、深思熟虑工作流与混合路由</title>
+    <url>/2026/11/16/Agent%E8%87%AA%E4%B8%BB%E8%A7%84%E5%88%92-ReAct%E6%B7%B1%E6%80%9D%E7%86%9F%E8%99%91%E5%B7%A5%E4%BD%9C%E6%B5%81%E4%B8%8E%E6%B7%B7%E5%90%88%E8%B7%AF%E7%94%B1/</url>
+    <content><![CDATA[<p>Agent 设计中最重要的问题，不是“怎样让模型思考得更多”，而是 <strong>哪些决策可以交给模型，哪些路径应该由代码固定下来</strong>。</p>
+<p>简单查询如果先做五步规划，会平白增加延迟和成本；复杂投研如果只让模型临时选择一个工具，又很难覆盖数据收集、方案比较、风险分析和报告生成。真正可用的系统，需要根据任务的不确定性、风险和成本，在快速反应与深度规划之间分配自主性。</p>
+<p>这篇文章整理自知乎知学堂课程 <strong>《Agent 的自主规划与工具开发》</strong>。课程用私募基金问答和智能投研助手，演示了三种 Agent 模式：<a href="https://www.zhihu.com/xen/market/training/training-video/2043036394558338337/2088281822111256653?education_channel_code=ZHZN-d62bb90dfad9e02">cite:1</a></p>
+<ol>
+<li>反应式：通过 ReAct 快速选择工具；</li>
+<li>深思熟虑式：通过固定工作流分步完成复杂任务；</li>
+<li>混合式：先识别意图，再路由到不同处理路径。</li>
+</ol>
+<p>本文结合 ReAct 和 Generative Agents 原始论文、LangGraph 当前官方文档，以及 Anthropic 的 Agent 工程经验，对课程中的概念和实现做进一步整理。<a href="https://arxiv.org/abs/2304.03442">cite:2</a><a href="https://docs.langchain.com/oss/python/langgraph/graph-api">cite:4</a><a href="https://www.anthropic.com/research/building-effective-agents">cite:6</a></p>
+<span id="more"></span>
+
+<h2 id="一、Agent-不是只有一个大模型"><a href="#一、Agent-不是只有一个大模型" class="headerlink" title="一、Agent 不是只有一个大模型"></a>一、Agent 不是只有一个大模型</h2><p>大模型提供语言理解和推理能力，但完整 Agent 通常还需要工具、记忆、状态和控制流：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Agent</span><br><span class="line">├── Model：理解、推理与生成</span><br><span class="line">├── Tools：查询或改变外部环境</span><br><span class="line">├── Memory：保留短期上下文和长期经验</span><br><span class="line">├── State：记录当前任务的共享状态</span><br><span class="line">└── Control Flow：决定下一步执行什么</span><br></pre></td></tr></table></figure>
+
+<p>课程引用了 Generative Agents 的小镇实验。该研究让 25 个生成式 Agent 在类似《模拟人生》的沙盒中生活，并用自然语言记录经历。Agent 会检索记忆、形成更高层次的反思，再据此规划行为。论文的消融实验表明，观察、规划和反思都对行为可信度有重要贡献。<a href="https://arxiv.org/abs/2304.03442">cite:3</a></p>
+<p>这个例子说明：角色提示词只能定义“它是谁”，不能单独解决“它记得什么、现在处于什么状态、接下来怎样行动”。</p>
+<h2 id="二、先区分工作流与-Agent"><a href="#二、先区分工作流与-Agent" class="headerlink" title="二、先区分工作流与 Agent"></a>二、先区分工作流与 Agent</h2><p>“Agent”在行业里有宽泛和狭义两种用法。宽泛定义可以把所有由大模型参与的自动化系统都称为 Agentic System；狭义定义则强调模型是否动态控制执行过程。</p>
+<p>Anthropic 和 LangGraph 当前官方资料采用了相近的区分：<a href="https://www.anthropic.com/research/building-effective-agents">cite:4</a></p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>路径由谁决定</th>
+<th>适合的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>工作流</td>
+<td>代码预先规定</td>
+<td>步骤明确、要求稳定、容易验收</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>模型动态决定</td>
+<td>路径未知、需要探索、工具选择随上下文变化</td>
+</tr>
+</tbody></table>
+<p>工作流并不比 Agent “低级”。二者是在不同位置安排确定性：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">确定任务：输入 → 固定步骤 A → 固定步骤 B → 固定步骤 C → 输出</span><br><span class="line"></span><br><span class="line">开放任务：输入 → 模型观察 → 选择工具 → 获取反馈 → 再决策 → 输出</span><br></pre></td></tr></table></figure>
+
+<p>一个成熟系统经常同时包含二者。Agent 可以把一段固定工作流当作工具调用；工作流中的某个节点也可以运行一个具备动态工具选择能力的 Agent。</p>
+<h2 id="三、三种模式的核心差异"><a href="#三、三种模式的核心差异" class="headerlink" title="三、三种模式的核心差异"></a>三、三种模式的核心差异</h2><p>课程把自主规划分成反应式、深思熟虑式和混合式。这不是三个互斥框架，而是三种控制策略。</p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>决策特点</th>
+<th>优点</th>
+<th>主要风险</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>反应式</td>
+<td>根据当前输入即时选择动作</td>
+<td>快、灵活、实现简单</td>
+<td>容易局部最优、工具选择不稳定</td>
+</tr>
+<tr>
+<td>深思熟虑式</td>
+<td>先分解并执行多个阶段</td>
+<td>完整、可审计、适合复杂任务</td>
+<td>延迟高、成本高、流程可能僵化</td>
+</tr>
+<tr>
+<td>混合式</td>
+<td>先分类，再选择快路径或慢路径</td>
+<td>平衡成本与质量</td>
+<td>路由错误会把任务送入错误流程</td>
+</tr>
+</tbody></table>
+<p>选择模式时可以先问三个问题：</p>
+<ol>
+<li>用户问题是否可以提前分类；</li>
+<li>完成任务所需步骤是否可以提前确定；</li>
+<li>错误选择的成本是否足以支持更多推理和校验。</li>
+</ol>
+<h2 id="四、反应式-Agent：用-ReAct-连接推理与行动"><a href="#四、反应式-Agent：用-ReAct-连接推理与行动" class="headerlink" title="四、反应式 Agent：用 ReAct 连接推理与行动"></a>四、反应式 Agent：用 ReAct 连接推理与行动</h2><p>课程的第一个实战是私募基金问答助手。系统提供多个知识查询工具，让模型根据问题自行选择工具、读取结果并组织回答。</p>
+<p>其核心可以抽象为：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Question</span><br><span class="line">   ↓</span><br><span class="line">Reason：理解问题，判断需要什么信息</span><br><span class="line">   ↓</span><br><span class="line">Action：选择工具并生成参数</span><br><span class="line">   ↓</span><br><span class="line">Observation：读取工具结果</span><br><span class="line">   ↓</span><br><span class="line">Reason：判断信息是否足够</span><br><span class="line">   ├── 否 → 再次 Action</span><br><span class="line">   └── 是 → Final Answer</span><br></pre></td></tr></table></figure>
+
+<p>这就是 ReAct，即 Reasoning + Acting。ReAct 论文由 Shunyu Yao 等人于 2022 年提交，核心不是“先想完再行动”，而是让推理轨迹与外部行动交错进行：推理用于维护和更新行动计划，行动用于从知识库或环境获取新信息。<a href="https://arxiv.org/abs/2210.03629">cite:2</a></p>
+<h3 id="工具描述是决策接口"><a href="#工具描述是决策接口" class="headerlink" title="工具描述是决策接口"></a>工具描述是决策接口</h3><p>模型看不到函数的真实业务意图，只能依赖名称、描述和参数 Schema 做选择。课程使用 LangChain 装饰器把 Python 函数注册为工具，函数文档会成为工具描述的一部分。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="meta">@tool</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">search_rules_by_keyword</span>(<span class="params">keyword: <span class="built_in">str</span></span>) -&gt; <span class="built_in">str</span>:</span><br><span class="line">    <span class="string">&quot;&quot;&quot;按关键词查询私募基金监管规则。&quot;&quot;&quot;</span></span><br><span class="line">    ...</span><br></pre></td></tr></table></figure>
+
+<p>如果工具描述不完整，模型就可能生成知识库中不存在的类别；如果多个工具高度重叠，同一个问题也可能在不同运行中走不同工具。</p>
+<p>工具设计应满足：</p>
+<ul>
+<li>职责尽量互斥；</li>
+<li>描述明确说明适用场景；</li>
+<li>参数使用业务语义，而不是 <code>data</code>、<code>value</code>；</li>
+<li>枚举范围通过 Schema 显式声明；</li>
+<li>无结果、参数错误、权限不足使用不同错误；</li>
+<li>返回结果保持稳定、紧凑、可验证。</li>
+</ul>
+<h3 id="Agentic-RAG-与固定-RAG"><a href="#Agentic-RAG-与固定-RAG" class="headerlink" title="Agentic RAG 与固定 RAG"></a>Agentic RAG 与固定 RAG</h3><p>课程还对比了两种知识检索方式：</p>
+<p><strong>固定 RAG</strong> 在流程开始时根据原始问题检索一次，再把结果交给模型。它的路径稳定、容易复现，但无法响应推理过程中临时出现的新信息需求。</p>
+<p><strong>Agentic RAG</strong> 把检索包装为工具。模型可以在中间步骤发起查询、调整关键词或尝试另一种检索方式，灵活性更高，但也增加了选择错误、循环调用和成本失控的可能。</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">固定 RAG：</span><br><span class="line">Query → Retrieve → Generate</span><br><span class="line"></span><br><span class="line">Agentic RAG：</span><br><span class="line">Query → Reason → Retrieve → Observe</span><br><span class="line">                 ↑           ↓</span><br><span class="line">                 └── Refine ─┘</span><br></pre></td></tr></table></figure>
+
+<p>如果任务只需要一次稳定召回，固定流程通常更合适；只有当检索需求会在推理中变化时，动态工具才真正有价值。</p>
+<h2 id="五、深思熟虑式：把复杂任务拆成可验证阶段"><a href="#五、深思熟虑式：把复杂任务拆成可验证阶段" class="headerlink" title="五、深思熟虑式：把复杂任务拆成可验证阶段"></a>五、深思熟虑式：把复杂任务拆成可验证阶段</h2><p>课程的第二个实战是智能投研助手。它没有让模型直接回答“应该买什么”，而是把任务拆成多个阶段：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">市场感知</span><br><span class="line">   ↓</span><br><span class="line">环境建模</span><br><span class="line">   ↓</span><br><span class="line">生成候选方案</span><br><span class="line">   ↓</span><br><span class="line">比较与决策</span><br><span class="line">   ↓</span><br><span class="line">生成报告</span><br></pre></td></tr></table></figure>
+
+<p>每个节点只处理一个相对清晰的问题，输出进入共享状态，成为后续节点的输入。相比一个超长 Prompt，这种拆分有三个优势：</p>
+<ol>
+<li>每一步拥有独立的上下文和推理预算；</li>
+<li>中间产物可以校验、重试和审计；</li>
+<li>某一步失败时不必从头执行整个任务。</li>
+</ol>
+<p>Anthropic 将这种模式称为 Prompt Chaining：每次模型调用处理上一步的结果，适合能够拆成固定子任务的场景。它本质上用更高延迟换取更高准确性。<a href="https://www.anthropic.com/research/building-effective-agents">cite:6</a></p>
+<h3 id="不要把“更多步骤”误认为“更聪明”"><a href="#不要把“更多步骤”误认为“更聪明”" class="headerlink" title="不要把“更多步骤”误认为“更聪明”"></a>不要把“更多步骤”误认为“更聪明”</h3><p>拆分只有在中间结果能够改善后续决策时才有价值。如果五个节点只是重复改写同一段文本，系统只会增加成本和误差传播。</p>
+<p>一个节点值得独立存在，通常是因为它至少满足一项条件：</p>
+<ul>
+<li>产生可验证的结构化结果；</li>
+<li>需要不同工具或权限；</li>
+<li>具有独立的失败与重试策略；</li>
+<li>是人工确认点；</li>
+<li>会改变后续路由；</li>
+<li>需要作为持久化或恢复边界。</li>
+</ul>
+<p>LangGraph 官方文档也强调，节点是工作单元、检查点和重试边界。固定解析、检索或确定性函数不一定都要拆成独立节点，除非确实需要这些边界。<a href="https://docs.langchain.com/oss/python/langgraph/graph-api">cite:5</a></p>
+<h2 id="六、LangGraph-的-State、Node-与-Edge"><a href="#六、LangGraph-的-State、Node-与-Edge" class="headerlink" title="六、LangGraph 的 State、Node 与 Edge"></a>六、LangGraph 的 State、Node 与 Edge</h2><p>课程使用 LangGraph 编排投研流程。按照当前官方定义，一个图由三部分组成：<a href="https://docs.langchain.com/oss/python/langgraph/graph-api">cite:5</a></p>
+<ul>
+<li><strong>State</strong>：应用的共享状态快照；</li>
+<li><strong>Node</strong>：读取状态、执行工作并返回部分更新的函数；</li>
+<li><strong>Edge</strong>：决定下一个运行节点的固定或条件转换。</li>
+</ul>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">ResearchState</span>(<span class="title class_ inherited__">TypedDict</span>):</span><br><span class="line">    topic: <span class="built_in">str</span></span><br><span class="line">    market_data: <span class="built_in">dict</span></span><br><span class="line">    market_model: <span class="built_in">dict</span></span><br><span class="line">    candidate_plans: <span class="built_in">list</span>[<span class="built_in">dict</span>]</span><br><span class="line">    selected_plan: <span class="built_in">dict</span></span><br><span class="line">    final_report: <span class="built_in">str</span></span><br></pre></td></tr></table></figure>
+
+<p>State 不是普通全局变量，也不只是“环境变量”。它是节点之间的显式数据契约。节点应返回自己负责的部分更新，而不是隐式修改任意状态。</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Node A 读取 topic</span><br><span class="line">       写入 market_data</span><br><span class="line">             ↓</span><br><span class="line">Node B 读取 market_data</span><br><span class="line">       写入 market_model</span><br><span class="line">             ↓</span><br><span class="line">Node C 读取 market_model</span><br><span class="line">       写入 candidate_plans</span><br></pre></td></tr></table></figure>
+
+<p>这种设计让数据依赖变得可见。若建模节点要求 <code>market_data</code>，就可以在入口处校验；缺失时可以返回上游、进入补偿流程或明确失败。</p>
+<h3 id="固定边与条件边"><a href="#固定边与条件边" class="headerlink" title="固定边与条件边"></a>固定边与条件边</h3><p>固定边始终从 A 走向 B；条件边根据当前 State 选择下一节点：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">              ┌→ Fast Path</span><br><span class="line">Input → Router</span><br><span class="line">              └→ Deep Path</span><br></pre></td></tr></table></figure>
+
+<p>LangGraph 的条件边可以用于分支、工具循环和终止判断。当前官方 Quickstart 的典型 Agent 图也是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Model</span><br><span class="line">  ├── 有 tool_calls → ToolNode → Model</span><br><span class="line">  └── 无 tool_calls → END</span><br></pre></td></tr></table></figure>
+
+<p>循环必须配置清晰的停止条件，例如最大调用次数、总成本、超时、连续无进展次数或业务完成信号。否则“自主”很容易变成无限重试。</p>
+<h2 id="七、混合式-Agent：先路由，再决定推理预算"><a href="#七、混合式-Agent：先路由，再决定推理预算" class="headerlink" title="七、混合式 Agent：先路由，再决定推理预算"></a>七、混合式 Agent：先路由，再决定推理预算</h2><p>课程的第三个实战把前两种模式组合起来。系统先通过协调层判断任务类型：</p>
+<ul>
+<li>指数、账户状态、概念解释等简单查询进入快速路径；</li>
+<li>投资组合调整、长期财务规划等复杂任务进入深度路径。</li>
+</ul>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">User Request</span><br><span class="line">     ↓</span><br><span class="line">Intent Router</span><br><span class="line">  ┌──┴─────────────┐</span><br><span class="line">  ↓                ↓</span><br><span class="line">Reactive Path   Deliberative Path</span><br><span class="line">工具循环          收集 → 分析 → 决策</span><br><span class="line">  └──┬─────────────┘</span><br><span class="line">     ↓</span><br><span class="line">  Response</span><br></pre></td></tr></table></figure>
+
+<p>LangGraph 将 Routing 作为标准工作流模式：先处理输入，再根据结构化分类结果进入专用任务。路由器可以使用规则、传统分类模型或 LLM。<a href="https://docs.langchain.com/oss/python/langgraph/workflows-agents">cite:4</a></p>
+<h3 id="规则路由与模型路由"><a href="#规则路由与模型路由" class="headerlink" title="规则路由与模型路由"></a>规则路由与模型路由</h3><table>
+<thead>
+<tr>
+<th>路由方式</th>
+<th>适合场景</th>
+<th>风险</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>关键词&#x2F;规则</td>
+<td>类别清晰、边界稳定、追求低延迟</td>
+<td>难覆盖模糊表达</td>
+</tr>
+<tr>
+<td>传统分类模型</td>
+<td>有足够标注数据、类别稳定</td>
+<td>需要训练和维护</td>
+</tr>
+<tr>
+<td>LLM 结构化分类</td>
+<td>语义复杂、样本不足、类别描述清楚</td>
+<td>成本更高、结果有概率性</td>
+</tr>
+<tr>
+<td>规则 + LLM</td>
+<td>高频明确请求走规则，其余交给模型</td>
+<td>设计和评估更复杂</td>
+</tr>
+</tbody></table>
+<p>生产系统通常不应该把所有请求都交给最昂贵的路由器。更合理的顺序是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">安全与权限硬规则</span><br><span class="line">       ↓</span><br><span class="line">高置信度确定性路由</span><br><span class="line">       ↓</span><br><span class="line">LLM 语义路由</span><br><span class="line">       ↓</span><br><span class="line">低置信度澄清或人工处理</span><br></pre></td></tr></table></figure>
+
+<p>路由结果也应使用结构化输出，并保留 <code>route</code>、<code>reason</code>、<code>confidence</code> 和关键特征，方便离线评估误路由。</p>
+<h2 id="八、所谓“自主开发工具”究竟是什么"><a href="#八、所谓“自主开发工具”究竟是什么" class="headerlink" title="八、所谓“自主开发工具”究竟是什么"></a>八、所谓“自主开发工具”究竟是什么</h2><p>课程中有人提问：Agent 能否发现现有工具都不好用，然后自己写一个新工具？</p>
+<p>答案是：可以，但这不是模型凭空获得的能力。系统必须预先提供一组元工具，例如：</p>
+<ul>
+<li>创建或修改代码文件；</li>
+<li>安装受允许的依赖；</li>
+<li>在沙箱中执行代码；</li>
+<li>运行测试；</li>
+<li>注册新工具；</li>
+<li>保存工具说明和使用条件。</li>
+</ul>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">模型提出新工具</span><br><span class="line">      ↓</span><br><span class="line">代码生成工具写实现</span><br><span class="line">      ↓</span><br><span class="line">沙箱执行与测试</span><br><span class="line">      ↓</span><br><span class="line">安全与质量检查</span><br><span class="line">      ↓</span><br><span class="line">人工批准或受控注册</span><br></pre></td></tr></table></figure>
+
+<p>所以“自主造工具”仍然是工具调用，只是被调用的工具能够产生其他工具。</p>
+<p>这类能力的风险远高于普通查询：</p>
+<ul>
+<li>生成代码可能访问未授权资源；</li>
+<li>新依赖可能引入供应链风险；</li>
+<li>工具描述可能与真实行为不一致；</li>
+<li>测试通过不代表业务语义正确；</li>
+<li>持久化后会扩大后续会话的权限面。</li>
+</ul>
+<p>更稳妥的方案是把生成、执行和注册分成不同权限，并要求新工具先在隔离环境运行，通过测试和审查后才能进入正式工具目录。</p>
+<h2 id="九、业务代码与大模型节点应该分开"><a href="#九、业务代码与大模型节点应该分开" class="headerlink" title="九、业务代码与大模型节点应该分开"></a>九、业务代码与大模型节点应该分开</h2><p>不是图上的每个节点都应该调用大模型。</p>
+<p>例如量化策略已经固定为确定的均线规则后，实时执行应交给普通代码。大模型可以用于前期研究、策略解释和候选方案生成，但不必参与每一次交易计算。</p>
+<p>判断一个节点是否需要模型，可以看其主要工作：</p>
+<table>
+<thead>
+<tr>
+<th>节点工作</th>
+<th>更合适的实现</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>计算、过滤、排序、格式转换</td>
+<td>普通代码</td>
+</tr>
+<tr>
+<td>查询数据库或外部服务</td>
+<td>确定性工具</td>
+</tr>
+<tr>
+<td>权限、额度、安全规则</td>
+<td>普通代码或规则引擎</td>
+</tr>
+<tr>
+<td>开放语义理解与分类</td>
+<td>LLM 或分类模型</td>
+</tr>
+<tr>
+<td>方案生成、总结、解释</td>
+<td>LLM</td>
+</tr>
+<tr>
+<td>高风险最终决策</td>
+<td>规则 + 人工确认</td>
+</tr>
+</tbody></table>
+<p>让确定性逻辑回归代码，可以减少 Token 成本、提高可复现性，也使测试更直接。</p>
+<h2 id="十、从课程案例提炼出的工程方法"><a href="#十、从课程案例提炼出的工程方法" class="headerlink" title="十、从课程案例提炼出的工程方法"></a>十、从课程案例提炼出的工程方法</h2><h3 id="1-从最简单架构开始"><a href="#1-从最简单架构开始" class="headerlink" title="1. 从最简单架构开始"></a>1. 从最简单架构开始</h3><p>先验证单次模型调用能否解决问题，再逐步增加检索、工具、工作流和动态路由。Anthropic 的工程建议同样强调：只有当复杂度能够被评估证明有效时，才继续增加多步 Agent 结构。<a href="https://www.anthropic.com/research/building-effective-agents">cite:6</a></p>
+<h3 id="2-用任务风险分配推理预算"><a href="#2-用任务风险分配推理预算" class="headerlink" title="2. 用任务风险分配推理预算"></a>2. 用任务风险分配推理预算</h3><ul>
+<li>简单、低风险、可逆操作走快速路径；</li>
+<li>多步骤、高价值、需要比较方案的任务走深度路径；</li>
+<li>高风险写操作增加人工确认；</li>
+<li>无法判断时先澄清，不要默认进入高自主模式。</li>
+</ul>
+<h3 id="3-工具边界比工具数量重要"><a href="#3-工具边界比工具数量重要" class="headerlink" title="3. 工具边界比工具数量重要"></a>3. 工具边界比工具数量重要</h3><p>高度重叠的工具会让选择变成概率问题。减少工具数量、明确职责，往往比继续优化 Prompt 更有效。</p>
+<h3 id="4-每个阶段都要可观测"><a href="#4-每个阶段都要可观测" class="headerlink" title="4. 每个阶段都要可观测"></a>4. 每个阶段都要可观测</h3><p>至少记录：</p>
+<ul>
+<li>路由类别和依据；</li>
+<li>使用的模型、版本和参数；</li>
+<li>工具名称、参数、耗时和结果状态；</li>
+<li>节点输入输出摘要；</li>
+<li>重试次数与终止原因；</li>
+<li>Token、成本和端到端延迟。</li>
+</ul>
+<h3 id="5-分别评估路由、节点和整体任务"><a href="#5-分别评估路由、节点和整体任务" class="headerlink" title="5. 分别评估路由、节点和整体任务"></a>5. 分别评估路由、节点和整体任务</h3><p>只检查最终回答，很难定位问题。更有效的评估层次是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">路由准确率</span><br><span class="line">   ↓</span><br><span class="line">工具选择与参数准确率</span><br><span class="line">   ↓</span><br><span class="line">单节点输出质量</span><br><span class="line">   ↓</span><br><span class="line">工作流完成率</span><br><span class="line">   ↓</span><br><span class="line">端到端业务指标</span><br></pre></td></tr></table></figure>
+
+<h2 id="十一、选型清单"><a href="#十一、选型清单" class="headerlink" title="十一、选型清单"></a>十一、选型清单</h2><h3 id="使用反应式-Agent"><a href="#使用反应式-Agent" class="headerlink" title="使用反应式 Agent"></a>使用反应式 Agent</h3><ul>
+<li>问题开放但单步行动成本低；</li>
+<li>工具少且边界清楚；</li>
+<li>需要根据中间结果继续检索；</li>
+<li>允许有限重试；</li>
+<li>延迟要求较高。</li>
+</ul>
+<h3 id="使用深思熟虑工作流"><a href="#使用深思熟虑工作流" class="headerlink" title="使用深思熟虑工作流"></a>使用深思熟虑工作流</h3><ul>
+<li>步骤和依赖可以提前定义；</li>
+<li>中间产物需要审计；</li>
+<li>复杂任务必须分阶段校验；</li>
+<li>单次错误成本较高；</li>
+<li>用户接受更长等待时间。</li>
+</ul>
+<h3 id="使用混合路由"><a href="#使用混合路由" class="headerlink" title="使用混合路由"></a>使用混合路由</h3><ul>
+<li>同一入口同时承接简单查询和复杂任务；</li>
+<li>不同类别需要不同工具、模型或预算；</li>
+<li>分类边界可以评估；</li>
+<li>有明确的低置信度兜底策略。</li>
+</ul>
+<h3 id="暂时不要使用-Agent"><a href="#暂时不要使用-Agent" class="headerlink" title="暂时不要使用 Agent"></a>暂时不要使用 Agent</h3><ul>
+<li>普通代码或一次模型调用已经足够；</li>
+<li>没有可执行的工具；</li>
+<li>无法定义完成条件；</li>
+<li>无法限制权限与成本；</li>
+<li>没有测试集和可观测链路。</li>
+</ul>
+<h2 id="结语"><a href="#结语" class="headerlink" title="结语"></a>结语</h2><p>Agent 自主规划不是让模型掌握全部控制权，而是对控制权进行工程化分配：</p>
+<ul>
+<li>ReAct 把局部工具选择交给模型；</li>
+<li>深思熟虑工作流把关键步骤固定下来；</li>
+<li>混合路由根据任务类型分配不同推理预算；</li>
+<li>State、Node 和 Edge 让数据与控制流显式化；</li>
+<li>普通代码继续承担确定性计算、安全规则和最终约束。</li>
+</ul>
+<p>架构的目标不是最大化自主性，而是在质量、延迟、成本和风险之间找到可验证的平衡。先画清楚任务路径，再决定哪里需要模型，这比先选框架、再往里面塞业务更可靠。</p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ol>
+<li><a href="https://www.zhihu.com/xen/market/training/training-video/2043036394558338337/2088281822111256653?education_channel_code=ZHZN-d62bb90dfad9e02">知乎知学堂：《Agent 的自主规划与工具开发》</a></li>
+<li><a href="https://arxiv.org/abs/2210.03629">Yao et al.：ReAct: Synergizing Reasoning and Acting in Language Models</a></li>
+<li><a href="https://arxiv.org/abs/2304.03442">Park et al.：Generative Agents: Interactive Simulacra of Human Behavior</a></li>
+<li><a href="https://docs.langchain.com/oss/python/langgraph/workflows-agents">LangGraph：Workflows and Agents</a></li>
+<li><a href="https://docs.langchain.com/oss/python/langgraph/graph-api">LangGraph：Graph API Overview</a></li>
+<li><a href="https://www.anthropic.com/research/building-effective-agents">Anthropic：Building Effective Agents</a></li>
+</ol>
+]]></content>
+      <categories>
+        <category>ai-engineering</category>
+      </categories>
+      <tags>
+        <tag>Agent</tag>
+        <tag>ReAct</tag>
+        <tag>LangGraph</tag>
+        <tag>Planning</tag>
+        <tag>Workflow</tag>
+        <tag>Tool Use</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>Android基本概念和語法</title>
     <url>/2016/10/16/Android%E5%9F%BA%E6%9C%AC%E6%A6%82%E5%BF%B5%E5%92%8C%E8%AA%9E%E6%B3%95/</url>
     <content><![CDATA[<h2 id="1-什么是Intent"><a href="#1-什么是Intent" class="headerlink" title="1. 什么是Intent?"></a>1. 什么是Intent?</h2><p>Intent的中文意思是“意图，意向”，在Android中提供了Intent机制来协助应用间的交互与通讯，Intent负责对应用中一次操作的动作、动作涉及数据、附加数据进行描述，Android则根据此Intent的描述，负责找到对应的组件，将 Intent传递给调用的组件，并完成组件的调用。Intent不仅可用于应用程序之间，也可用于应用程序内部的Activity&#x2F;Service之间的交互。</p>
@@ -1343,6 +1662,223 @@
         <tag>ListView</tag>
         <tag>正則匹配</tag>
         <tag>ZXing</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>EndNote使用</title>
+    <url>/2016/11/20/EndNote%E4%BD%BF%E7%94%A8/</url>
+    <content><![CDATA[<blockquote>
+<p>提示：本文以Word2016 和 EndNote7 爲例，默認你已經安裝好EndNote，如果沒有，請先將EndNote安裝好，再繼續閲讀這篇文章</p>
+</blockquote>
+<h2 id="导入文献"><a href="#导入文献" class="headerlink" title="导入文献"></a>导入文献</h2><p>首先將需要參考的文獻導入到EndNote，文件 → 导入 → 文件夹</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/import_dir.jpg" alt="import directory">
+</p>
+
+<p>出现导入文件夹对话框，如下所示。</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/import_select.jpg" alt="导入文件夹对话框">
+</p>
+
+<p>点击选择按钮，选择的文献所在的文件夹</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/import_select_dir.jpg" alt="选择文献所在文件夹">
+</p>
+
+<p>选择好之后，点击确定，回到“导入文件夹”对话框，点击“导入”按钮，即可完成文献导入，如下图所示。</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/click_import.jpg" alt="click import">
+</p>
+
+<p>如下為导入结果</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/import_result.jpg" alt="import result">
+</p>
+
+<h2 id="修改文献格式"><a href="#修改文献格式" class="headerlink" title="修改文献格式"></a>修改文献格式</h2><p>有时候，可能因为文献格式的原因，导出的结果并不理想，如上图，导出的标题莫名其妙含有尖括号，作者栏没有内容等，我们需要手动对其进行修改。</p>
+<p>如图，选中对应的文献，将title两边的尖括号(&lt;&gt;)删除</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/manual_modify.jpg" alt="手动修改">
+</p>
+
+<p>修改好之后，然后点击其他文献，会提示你是否保存修改，点击确定按钮即可完成保存，如下图所示。</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/ask_save.jpg" alt="是否保存修改">
+</p>
+
+<p>同样，你同时也可以手动添加或修改Author, Journal等其他信息。</p>
+<p>修改好文献格式后，你就可以在Word中随性地引用文献了。</p>
+<h2 id="插入引用"><a href="#插入引用" class="headerlink" title="插入引用"></a>插入引用</h2><p>在Word中，将光标定位到需要引用文献的地方，点击 Insert Citation 按钮，如下图所示</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/click_insert_citation.jpg" alt="Insert Citation">
+</p>
+
+<p>如下图所示，跳出文献搜索对话框，在输入框中输入你导入的文献的名称，点击“Find”按钮，即可搜索到你要引用的文献。点击选中对应的文献，点击“Insert”按钮，即可完成引用。</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/click_insert_button.jpg" alt="点击插入按钮">
+</p>
+
+
+<p>文中的引用结果如下:</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/insert_citation_result.jpg" alt="文中的引用结果">
+</p>
+
+<p>此时，你会发现论文的末尾会有一条刚引用的文献，如下图所示。</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/insert_citation_result2.jpg" alt="文中的引用结果">
+</p>
+
+<h2 id="设置引用样式"><a href="#设置引用样式" class="headerlink" title="设置引用样式"></a>设置引用样式</h2><p>做到这里，很多读者可能会说，怎么跟我的引用结果不一样，我的引用编号中没有中括号呀，别急，继续往下看，你会发现很神奇的事情。下面就是见证奇迹的时刻了[坏笑]</p>
+<h3 id="设置引用列表布局样式"><a href="#设置引用列表布局样式" class="headerlink" title="设置引用列表布局样式"></a>设置引用列表布局样式</h3><p>一般 Endnote 的默认样式，不是我们想要的样式，这时我们需要手动进行引用样式的修改。我用的样式时Nature样式，具体可通过下拉菜单进行选择，点击“选择另一个样式”，找到Nature,选择即可。</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/select_citation_style.jpg" alt="选择另一个样式">
+</p>
+
+<p>点击编辑 → 输出样式 → 编辑”Nature”, 选择 参考文献 → 布局；默认布局如下</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/reference_layout.jpg" alt="引用默认布局">
+</p>
+
+<p>将Bibliography Number前后加上中括号，即“[Bibliography Number]”, 并将其后面的制表符删除，换成2个空格，因为制表符会比较宽，在word中并不美观。编辑结果如下图所示：</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/reference_layout_modify_result.jpg" alt="修改引用布局">
+</p>
+
+<p>点击右上角的叉号</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/click_cross_button.jpg" alt="点击右上角叉">
+</p>
+
+<p>提示你是否保存之前的修改，点击是，EndNote 跳出重命名对话框，默认 “Nature 复制”，点击保存即可。</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/ask_save_style.jpg" alt="保存修改样式">
+</p>
+
+<p>然后在word中选择，EndNote工具栏 → Style → Select Another Style, 选择新保存的”Nature 复制”样式，这时你会发现，文章最后的引用文献列表已经发生了变化。</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/switch_word_refrence_style.jpg" alt="word中切换EndNote样式">
+</p>
+
+<h3 id="设置文中引用处编号样式"><a href="#设置文中引用处编号样式" class="headerlink" title="设置文中引用处编号样式"></a>设置文中引用处编号样式</h3><p>细心的读者可能会发现，文章中引用处的编号没有中括号“[]”,如下所示</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/citation_no_bracket.jpg" alt="word中切换EndNote样式">
+</p>
+
+<p>在EndNote中编辑 “Nature 复制”输出样式，选择 “引用” → “模板”，将 Citation 下的 “Bibliography Number”前后添加中括号，即“[Bibliography Number]”，修改结果如下：</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/citation_add_bracket.jpg" alt="引用序号添加中括号">
+</p>
+
+<p>点击右上角的叉，保存修改，然后在word中更新引用即可。</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/update_citations_and_bibliography.jpg" alt="更新引用">
+</p>
+
+<h3 id="引用列表缩进"><a href="#引用列表缩进" class="headerlink" title="引用列表缩进"></a>引用列表缩进</h3><p>到了这里，有强迫症的同胞可能会发现，如果引用列表中，如果引用过长，第二行会顶格显示，想把该引用的第二行设置悬挂缩进，和第一行对齐，简单，继续往下看。</p>
+<p>将光标定位到引用列表，右击，Edit Citation(s) → More</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/edit_citation_more.jpg" alt="更新引用">
+</p>
+
+<p>选择 Tools → Format Bibliography</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/tools_format_bibliography.jpg" alt="更新引用">
+</p>
+
+<p>选择 Layout，设置 Hanging即可，这里我设置的為0.848cm。</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/layout_hanging.jpg" alt="更新引用">
+</p>
+
+
+
+
+
+
+]]></content>
+      <categories>
+        <category>tools</category>
+      </categories>
+      <tags>
+        <tag>EndNote</tag>
+        <tag>Word</tag>
+        <tag>文献引用</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Fexo</title>
+    <url>/2016/10/22/Fexo/</url>
+    <content><![CDATA[<h2 id="简介"><a href="#简介" class="headerlink" title="简介"></a>简介</h2><p>Fexo是Hexo的一款极简主题之一</p>
+<h2 id="自定义Fexo"><a href="#自定义Fexo" class="headerlink" title="自定义Fexo"></a>自定义Fexo</h2><h3 id="添加评论数量显示"><a href="#添加评论数量显示" class="headerlink" title="添加评论数量显示"></a>添加评论数量显示</h3><h4 id="添加显示的代码段"><a href="#添加显示的代码段" class="headerlink" title="添加显示的代码段"></a>添加显示的代码段</h4><p>首先,确认你的评论系统用的是多说,如果不是,那就不用继续往下看了</p>
+<p>在fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中添加如下代码：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.duoshuo_shortname)&#123; %&gt;</span><br><span class="line">&lt;i class=&quot;icon-comment&quot;&gt;&lt;/i&gt; </span><br><span class="line">&lt;span class=&quot;ds-thread-count&quot; data-thread-key=&quot;&lt;%= url %&gt;&quot;&gt;&lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt;条评论</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
+
+<p>尤其注意data-thread-key的设置,它和你之前配置多说的时候是一致的,每篇文章有一个独一无二的key。</p>
+<p>Fexo已经集成了多说，fexo&#x2F;layout&#x2F;_partial&#x2F;component&#x2F;duoshuo.ejs文件中，我们可以看到</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">data-thread-key=&quot;&lt;%= url %&gt;&quot;</span><br></pre></td></tr></table></figure>
+
+<p>注：</p>
+<ul>
+<li><p>不是fexo&#x2F;layout&#x2F;_partial&#x2F;duoshuo.ejs文件</p>
+</li>
+<li><p>使用<code>class=&quot;fa fa-spinner fa-spin&quot;</code>图标(没加载出来前就显示个菊花转转转)，需要引入引入font-awesome字体，在fexo&#x2F;layout&#x2F;_partial&#x2F;head.esj中head标签中添加如下引用</p>
+</li>
+</ul>
+<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">link</span> <span class="attr">rel</span>=<span class="string">&quot;stylesheet&quot;</span> <span class="attr">href</span>=<span class="string">&quot;//cdn.bootcss.com/font-awesome/4.3.0/css/font-awesome.min.css&quot;</span>&gt;</span></span><br></pre></td></tr></table></figure>
+<h4 id="多说自定义文本设置"><a href="#多说自定义文本设置" class="headerlink" title="多说自定义文本设置"></a>多说自定义文本设置</h4><p>主要设置三个参数：暂无评论，1条评论，{num}条评论</p>
+<p>设置结果如下所示：</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E5%A4%9A%E8%AF%B4%E8%87%AA%E5%AE%9A%E4%B9%89%E6%96%87%E6%9C%AC.png" alt="多说自定义文本设置">
+</p>
+
+<h4 id="查看运行结果"><a href="#查看运行结果" class="headerlink" title="查看运行结果"></a>查看运行结果</h4><p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E8%BF%90%E8%A1%8C%E7%BB%93%E6%9E%9C01.png" alt="fexo主题添加评论数运行结果01">
+</p>
+
+<p>发现无法显示访问数，没有达到预期的效果，顿时要崩溃了</p>
+<h4 id="一线生机"><a href="#一线生机" class="headerlink" title="一线生机"></a>一线生机</h4><p>查看多说官方文档，有如下发现：</p>
+<blockquote>
+<p>data-thread-key中:和,即冒号和逗号有特别的用途，请不要使用url或其他有这两个符号的内容作为data-thread-key。</p>
+</blockquote>
+<p><a href="http://dev.duoshuo.com/docs/5003ecd94cab3e7250000008">评论框调用代码参数说明</a></p>
+<p>Fexo主题默认的多说data-thread-key是url,包含”:”,这是Fexo主题的一大不足</p>
+<h4 id="重拾信心"><a href="#重拾信心" class="headerlink" title="重拾信心"></a>重拾信心</h4><p>将fexo&#x2F;layout&#x2F;_partial&#x2F;component&#x2F;duoshuo.ejs文件中data-thread-key改为如下：</p>
+<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="comment">&lt;!-- 多说评论框 start --&gt;</span></span><br><span class="line"><span class="tag">&lt;<span class="name">div</span> <span class="attr">class</span>=<span class="string">&quot;ds-thread&quot;</span> <span class="attr">data-thread-key</span>=<span class="string">&quot;&lt;%= page.layout %&gt;-&lt;%= page.slug %&gt;&quot;</span> </span></span><br><span class="line"><span class="tag"><span class="attr">data-title</span>=<span class="string">&quot;&lt;%= page.title %&gt;&quot;</span> <span class="attr">data-url</span>=<span class="string">&quot;&lt;%= url %&gt;&quot;</span>&gt;</span><span class="tag">&lt;/<span class="name">div</span>&gt;</span></span><br><span class="line"><span class="comment">&lt;!-- 多说评论框 end --&gt;</span></span><br></pre></td></tr></table></figure>
+
+<p>将fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中评论显示代码改为如下：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.duoshuo_shortname)&#123; %&gt;</span><br><span class="line">	&lt;i class=&quot;icon-comment&quot;&gt;&lt;/i&gt; </span><br><span class="line">	&lt;span class=&quot;ds-thread-count&quot; data-thread-key=&quot;&lt;%= page.layout %&gt;-&lt;%= page.slug %&gt;&quot;&gt;</span><br><span class="line">	&lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt; 条评论</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
+
+<p>运行观察结果,成功！</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E8%BF%90%E8%A1%8C%E7%BB%93%E6%9E%9C02.png" alt="fexo主题添加评论数运行结果01">
+</p>
+
+<h3 id="添加访问量显示"><a href="#添加访问量显示" class="headerlink" title="添加访问量显示"></a>添加访问量显示</h3><p>关于访问量统计这事儿,静态博客不太好搞,我找到了这个<a href="http://ibruce.info/2015/04/04/busuanzi/">不蒜子</a>,这位非著名码农自己做的访问统计,哈哈,点个赞</p>
+<h4 id="安装脚本"><a href="#安装脚本" class="headerlink" title="安装脚本"></a>安装脚本</h4><p>在fexo&#x2F;layout&#x2F;_partial&#x2F;head.esj文件的head标签中引入不算子js文件</p>
+<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">script</span> <span class="attr">async</span> <span class="attr">src</span>=<span class="string">&quot;//dn-lbstatics.qbox.me/busuanzi/2.3/busuanzi.pure.mini.js&quot;</span>&gt;</span><span class="language-javascript"></span></span><br><span class="line"><span class="language-javascript"></span><span class="tag">&lt;/<span class="name">script</span>&gt;</span></span><br></pre></td></tr></table></figure>
+
+<h4 id="安装标签"><a href="#安装标签" class="headerlink" title="安装标签"></a>安装标签</h4><p>在fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中添加如下代码：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.busuanzi)&#123; %&gt;</span><br><span class="line">&lt;i class=&quot;fa fa-eye&quot;&gt;&lt;/i&gt; </span><br><span class="line">&lt;span id=&quot;busuanzi_container_page_pv&quot;&gt;</span><br><span class="line">   &amp;nbsp热度 &lt;span id=&quot;busuanzi_value_page_pv&quot;&gt;</span><br><span class="line">   &lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt;℃</span><br><span class="line">&lt;/span&gt;</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
+<p>注：&amp;nbsp表示空格，是爲了增加”fa fa-eye” icon 與“熱度”的距離</p>
+<h4 id="配置"><a href="#配置" class="headerlink" title="配置"></a>配置</h4><p>hexo&#x2F;_config.yml添加如下设置：</p>
+<figure class="highlight yml"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 不算子 站点访问量及文章访问量统计</span></span><br><span class="line"><span class="attr">busuanzi:</span> <span class="literal">true</span></span><br></pre></td></tr></table></figure>
+
+<p>至此大功告成，运行结果如上图所示！</p>
+<h2 id="小技巧"><a href="#小技巧" class="headerlink" title="小技巧"></a>小技巧</h2><p>如上述的font-awesome字体库,若要查看网址链接的CSS有哪些class icon图标,可以通过开发者工具将CSS文件下载到本地，一般CSS样式是压缩过的，可以用sublime的HTML-CSS-JS Prettify插件，将css代码格式化(只需右击选择HTML&#x2F;CSS&#x2F;JS Prettify -&gt; Prettify Code即可)，再查找有哪些class icon。</p>
+<h2 id="参考链接"><a href="#参考链接" class="headerlink" title="参考链接"></a>参考链接</h2><ol>
+<li><a href="http://bblove.me/2015/05/30/hexo-setting-with-comments-and-visitors/">给hexo配置上评论和访问量</a></li>
+<li><a href="http://dev.duoshuo.com/docs/5003ecd94cab3e7250000008">多说官方文档：评论框调用代码参数说明</a></li>
+<li><a href="http://ibruce.info/2015/04/04/busuanzi/">不算子</a></li>
+<li><a href="https://bruceyu1994.github.io/2016/10/22/Fexo/">我的博客展示地址</a></li>
+</ol>
+]]></content>
+      <categories>
+        <category>tools</category>
+      </categories>
+      <tags>
+        <tag>Fexo</tag>
+        <tag>Hexo</tag>
       </tags>
   </entry>
   <entry>
@@ -1611,239 +2147,6 @@
         <tag>Haiku</tag>
         <tag>Claude Code</tag>
         <tag>LLM Routing</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>EndNote使用</title>
-    <url>/2016/11/20/EndNote%E4%BD%BF%E7%94%A8/</url>
-    <content><![CDATA[<blockquote>
-<p>提示：本文以Word2016 和 EndNote7 爲例，默認你已經安裝好EndNote，如果沒有，請先將EndNote安裝好，再繼續閲讀這篇文章</p>
-</blockquote>
-<h2 id="导入文献"><a href="#导入文献" class="headerlink" title="导入文献"></a>导入文献</h2><p>首先將需要參考的文獻導入到EndNote，文件 → 导入 → 文件夹</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/import_dir.jpg" alt="import directory">
-</p>
-
-<p>出现导入文件夹对话框，如下所示。</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/import_select.jpg" alt="导入文件夹对话框">
-</p>
-
-<p>点击选择按钮，选择的文献所在的文件夹</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/import_select_dir.jpg" alt="选择文献所在文件夹">
-</p>
-
-<p>选择好之后，点击确定，回到“导入文件夹”对话框，点击“导入”按钮，即可完成文献导入，如下图所示。</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/click_import.jpg" alt="click import">
-</p>
-
-<p>如下為导入结果</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/import_result.jpg" alt="import result">
-</p>
-
-<h2 id="修改文献格式"><a href="#修改文献格式" class="headerlink" title="修改文献格式"></a>修改文献格式</h2><p>有时候，可能因为文献格式的原因，导出的结果并不理想，如上图，导出的标题莫名其妙含有尖括号，作者栏没有内容等，我们需要手动对其进行修改。</p>
-<p>如图，选中对应的文献，将title两边的尖括号(&lt;&gt;)删除</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/manual_modify.jpg" alt="手动修改">
-</p>
-
-<p>修改好之后，然后点击其他文献，会提示你是否保存修改，点击确定按钮即可完成保存，如下图所示。</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/ask_save.jpg" alt="是否保存修改">
-</p>
-
-<p>同样，你同时也可以手动添加或修改Author, Journal等其他信息。</p>
-<p>修改好文献格式后，你就可以在Word中随性地引用文献了。</p>
-<h2 id="插入引用"><a href="#插入引用" class="headerlink" title="插入引用"></a>插入引用</h2><p>在Word中，将光标定位到需要引用文献的地方，点击 Insert Citation 按钮，如下图所示</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/click_insert_citation.jpg" alt="Insert Citation">
-</p>
-
-<p>如下图所示，跳出文献搜索对话框，在输入框中输入你导入的文献的名称，点击“Find”按钮，即可搜索到你要引用的文献。点击选中对应的文献，点击“Insert”按钮，即可完成引用。</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/click_insert_button.jpg" alt="点击插入按钮">
-</p>
-
-
-<p>文中的引用结果如下:</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/insert_citation_result.jpg" alt="文中的引用结果">
-</p>
-
-<p>此时，你会发现论文的末尾会有一条刚引用的文献，如下图所示。</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/insert_citation_result2.jpg" alt="文中的引用结果">
-</p>
-
-<h2 id="设置引用样式"><a href="#设置引用样式" class="headerlink" title="设置引用样式"></a>设置引用样式</h2><p>做到这里，很多读者可能会说，怎么跟我的引用结果不一样，我的引用编号中没有中括号呀，别急，继续往下看，你会发现很神奇的事情。下面就是见证奇迹的时刻了[坏笑]</p>
-<h3 id="设置引用列表布局样式"><a href="#设置引用列表布局样式" class="headerlink" title="设置引用列表布局样式"></a>设置引用列表布局样式</h3><p>一般 Endnote 的默认样式，不是我们想要的样式，这时我们需要手动进行引用样式的修改。我用的样式时Nature样式，具体可通过下拉菜单进行选择，点击“选择另一个样式”，找到Nature,选择即可。</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/select_citation_style.jpg" alt="选择另一个样式">
-</p>
-
-<p>点击编辑 → 输出样式 → 编辑”Nature”, 选择 参考文献 → 布局；默认布局如下</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/reference_layout.jpg" alt="引用默认布局">
-</p>
-
-<p>将Bibliography Number前后加上中括号，即“[Bibliography Number]”, 并将其后面的制表符删除，换成2个空格，因为制表符会比较宽，在word中并不美观。编辑结果如下图所示：</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/reference_layout_modify_result.jpg" alt="修改引用布局">
-</p>
-
-<p>点击右上角的叉号</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/click_cross_button.jpg" alt="点击右上角叉">
-</p>
-
-<p>提示你是否保存之前的修改，点击是，EndNote 跳出重命名对话框，默认 “Nature 复制”，点击保存即可。</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/ask_save_style.jpg" alt="保存修改样式">
-</p>
-
-<p>然后在word中选择，EndNote工具栏 → Style → Select Another Style, 选择新保存的”Nature 复制”样式，这时你会发现，文章最后的引用文献列表已经发生了变化。</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/switch_word_refrence_style.jpg" alt="word中切换EndNote样式">
-</p>
-
-<h3 id="设置文中引用处编号样式"><a href="#设置文中引用处编号样式" class="headerlink" title="设置文中引用处编号样式"></a>设置文中引用处编号样式</h3><p>细心的读者可能会发现，文章中引用处的编号没有中括号“[]”,如下所示</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/citation_no_bracket.jpg" alt="word中切换EndNote样式">
-</p>
-
-<p>在EndNote中编辑 “Nature 复制”输出样式，选择 “引用” → “模板”，将 Citation 下的 “Bibliography Number”前后添加中括号，即“[Bibliography Number]”，修改结果如下：</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/citation_add_bracket.jpg" alt="引用序号添加中括号">
-</p>
-
-<p>点击右上角的叉，保存修改，然后在word中更新引用即可。</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/update_citations_and_bibliography.jpg" alt="更新引用">
-</p>
-
-<h3 id="引用列表缩进"><a href="#引用列表缩进" class="headerlink" title="引用列表缩进"></a>引用列表缩进</h3><p>到了这里，有强迫症的同胞可能会发现，如果引用列表中，如果引用过长，第二行会顶格显示，想把该引用的第二行设置悬挂缩进，和第一行对齐，简单，继续往下看。</p>
-<p>将光标定位到引用列表，右击，Edit Citation(s) → More</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/edit_citation_more.jpg" alt="更新引用">
-</p>
-
-<p>选择 Tools → Format Bibliography</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/tools_format_bibliography.jpg" alt="更新引用">
-</p>
-
-<p>选择 Layout，设置 Hanging即可，这里我设置的為0.848cm。</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/EndNote/layout_hanging.jpg" alt="更新引用">
-</p>
-
-
-
-
-
-
-]]></content>
-      <categories>
-        <category>tools</category>
-      </categories>
-      <tags>
-        <tag>EndNote</tag>
-        <tag>Word</tag>
-        <tag>文献引用</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Fexo</title>
-    <url>/2016/10/22/Fexo/</url>
-    <content><![CDATA[<h2 id="简介"><a href="#简介" class="headerlink" title="简介"></a>简介</h2><p>Fexo是Hexo的一款极简主题之一</p>
-<h2 id="自定义Fexo"><a href="#自定义Fexo" class="headerlink" title="自定义Fexo"></a>自定义Fexo</h2><h3 id="添加评论数量显示"><a href="#添加评论数量显示" class="headerlink" title="添加评论数量显示"></a>添加评论数量显示</h3><h4 id="添加显示的代码段"><a href="#添加显示的代码段" class="headerlink" title="添加显示的代码段"></a>添加显示的代码段</h4><p>首先,确认你的评论系统用的是多说,如果不是,那就不用继续往下看了</p>
-<p>在fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中添加如下代码：</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.duoshuo_shortname)&#123; %&gt;</span><br><span class="line">&lt;i class=&quot;icon-comment&quot;&gt;&lt;/i&gt; </span><br><span class="line">&lt;span class=&quot;ds-thread-count&quot; data-thread-key=&quot;&lt;%= url %&gt;&quot;&gt;&lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt;条评论</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
-
-<p>尤其注意data-thread-key的设置,它和你之前配置多说的时候是一致的,每篇文章有一个独一无二的key。</p>
-<p>Fexo已经集成了多说，fexo&#x2F;layout&#x2F;_partial&#x2F;component&#x2F;duoshuo.ejs文件中，我们可以看到</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">data-thread-key=&quot;&lt;%= url %&gt;&quot;</span><br></pre></td></tr></table></figure>
-
-<p>注：</p>
-<ul>
-<li><p>不是fexo&#x2F;layout&#x2F;_partial&#x2F;duoshuo.ejs文件</p>
-</li>
-<li><p>使用<code>class=&quot;fa fa-spinner fa-spin&quot;</code>图标(没加载出来前就显示个菊花转转转)，需要引入引入font-awesome字体，在fexo&#x2F;layout&#x2F;_partial&#x2F;head.esj中head标签中添加如下引用</p>
-</li>
-</ul>
-<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">link</span> <span class="attr">rel</span>=<span class="string">&quot;stylesheet&quot;</span> <span class="attr">href</span>=<span class="string">&quot;//cdn.bootcss.com/font-awesome/4.3.0/css/font-awesome.min.css&quot;</span>&gt;</span></span><br></pre></td></tr></table></figure>
-<h4 id="多说自定义文本设置"><a href="#多说自定义文本设置" class="headerlink" title="多说自定义文本设置"></a>多说自定义文本设置</h4><p>主要设置三个参数：暂无评论，1条评论，{num}条评论</p>
-<p>设置结果如下所示：</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E5%A4%9A%E8%AF%B4%E8%87%AA%E5%AE%9A%E4%B9%89%E6%96%87%E6%9C%AC.png" alt="多说自定义文本设置">
-</p>
-
-<h4 id="查看运行结果"><a href="#查看运行结果" class="headerlink" title="查看运行结果"></a>查看运行结果</h4><p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E8%BF%90%E8%A1%8C%E7%BB%93%E6%9E%9C01.png" alt="fexo主题添加评论数运行结果01">
-</p>
-
-<p>发现无法显示访问数，没有达到预期的效果，顿时要崩溃了</p>
-<h4 id="一线生机"><a href="#一线生机" class="headerlink" title="一线生机"></a>一线生机</h4><p>查看多说官方文档，有如下发现：</p>
-<blockquote>
-<p>data-thread-key中:和,即冒号和逗号有特别的用途，请不要使用url或其他有这两个符号的内容作为data-thread-key。</p>
-</blockquote>
-<p><a href="http://dev.duoshuo.com/docs/5003ecd94cab3e7250000008">评论框调用代码参数说明</a></p>
-<p>Fexo主题默认的多说data-thread-key是url,包含”:”,这是Fexo主题的一大不足</p>
-<h4 id="重拾信心"><a href="#重拾信心" class="headerlink" title="重拾信心"></a>重拾信心</h4><p>将fexo&#x2F;layout&#x2F;_partial&#x2F;component&#x2F;duoshuo.ejs文件中data-thread-key改为如下：</p>
-<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="comment">&lt;!-- 多说评论框 start --&gt;</span></span><br><span class="line"><span class="tag">&lt;<span class="name">div</span> <span class="attr">class</span>=<span class="string">&quot;ds-thread&quot;</span> <span class="attr">data-thread-key</span>=<span class="string">&quot;&lt;%= page.layout %&gt;-&lt;%= page.slug %&gt;&quot;</span> </span></span><br><span class="line"><span class="tag"><span class="attr">data-title</span>=<span class="string">&quot;&lt;%= page.title %&gt;&quot;</span> <span class="attr">data-url</span>=<span class="string">&quot;&lt;%= url %&gt;&quot;</span>&gt;</span><span class="tag">&lt;/<span class="name">div</span>&gt;</span></span><br><span class="line"><span class="comment">&lt;!-- 多说评论框 end --&gt;</span></span><br></pre></td></tr></table></figure>
-
-<p>将fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中评论显示代码改为如下：</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.duoshuo_shortname)&#123; %&gt;</span><br><span class="line">	&lt;i class=&quot;icon-comment&quot;&gt;&lt;/i&gt; </span><br><span class="line">	&lt;span class=&quot;ds-thread-count&quot; data-thread-key=&quot;&lt;%= page.layout %&gt;-&lt;%= page.slug %&gt;&quot;&gt;</span><br><span class="line">	&lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt; 条评论</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
-
-<p>运行观察结果,成功！</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E8%BF%90%E8%A1%8C%E7%BB%93%E6%9E%9C02.png" alt="fexo主题添加评论数运行结果01">
-</p>
-
-<h3 id="添加访问量显示"><a href="#添加访问量显示" class="headerlink" title="添加访问量显示"></a>添加访问量显示</h3><p>关于访问量统计这事儿,静态博客不太好搞,我找到了这个<a href="http://ibruce.info/2015/04/04/busuanzi/">不蒜子</a>,这位非著名码农自己做的访问统计,哈哈,点个赞</p>
-<h4 id="安装脚本"><a href="#安装脚本" class="headerlink" title="安装脚本"></a>安装脚本</h4><p>在fexo&#x2F;layout&#x2F;_partial&#x2F;head.esj文件的head标签中引入不算子js文件</p>
-<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">script</span> <span class="attr">async</span> <span class="attr">src</span>=<span class="string">&quot;//dn-lbstatics.qbox.me/busuanzi/2.3/busuanzi.pure.mini.js&quot;</span>&gt;</span><span class="language-javascript"></span></span><br><span class="line"><span class="language-javascript"></span><span class="tag">&lt;/<span class="name">script</span>&gt;</span></span><br></pre></td></tr></table></figure>
-
-<h4 id="安装标签"><a href="#安装标签" class="headerlink" title="安装标签"></a>安装标签</h4><p>在fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中添加如下代码：</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.busuanzi)&#123; %&gt;</span><br><span class="line">&lt;i class=&quot;fa fa-eye&quot;&gt;&lt;/i&gt; </span><br><span class="line">&lt;span id=&quot;busuanzi_container_page_pv&quot;&gt;</span><br><span class="line">   &amp;nbsp热度 &lt;span id=&quot;busuanzi_value_page_pv&quot;&gt;</span><br><span class="line">   &lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt;℃</span><br><span class="line">&lt;/span&gt;</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
-<p>注：&amp;nbsp表示空格，是爲了增加”fa fa-eye” icon 與“熱度”的距離</p>
-<h4 id="配置"><a href="#配置" class="headerlink" title="配置"></a>配置</h4><p>hexo&#x2F;_config.yml添加如下设置：</p>
-<figure class="highlight yml"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 不算子 站点访问量及文章访问量统计</span></span><br><span class="line"><span class="attr">busuanzi:</span> <span class="literal">true</span></span><br></pre></td></tr></table></figure>
-
-<p>至此大功告成，运行结果如上图所示！</p>
-<h2 id="小技巧"><a href="#小技巧" class="headerlink" title="小技巧"></a>小技巧</h2><p>如上述的font-awesome字体库,若要查看网址链接的CSS有哪些class icon图标,可以通过开发者工具将CSS文件下载到本地，一般CSS样式是压缩过的，可以用sublime的HTML-CSS-JS Prettify插件，将css代码格式化(只需右击选择HTML&#x2F;CSS&#x2F;JS Prettify -&gt; Prettify Code即可)，再查找有哪些class icon。</p>
-<h2 id="参考链接"><a href="#参考链接" class="headerlink" title="参考链接"></a>参考链接</h2><ol>
-<li><a href="http://bblove.me/2015/05/30/hexo-setting-with-comments-and-visitors/">给hexo配置上评论和访问量</a></li>
-<li><a href="http://dev.duoshuo.com/docs/5003ecd94cab3e7250000008">多说官方文档：评论框调用代码参数说明</a></li>
-<li><a href="http://ibruce.info/2015/04/04/busuanzi/">不算子</a></li>
-<li><a href="https://bruceyu1994.github.io/2016/10/22/Fexo/">我的博客展示地址</a></li>
-</ol>
-]]></content>
-      <categories>
-        <category>tools</category>
-      </categories>
-      <tags>
-        <tag>Fexo</tag>
-        <tag>Hexo</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Fiddler常見問題</title>
-    <url>/2016/10/16/Fiddler%E5%B8%B8%E8%A6%8B%E5%95%8F%E9%A1%8C/</url>
-    <content><![CDATA[<h2 id="无法显示会话结果"><a href="#无法显示会话结果" class="headerlink" title="无法显示会话结果"></a>无法显示会话结果</h2><p>可能是编码原因，一般Fiddler也会提示：</p>
-<blockquote>
-<p>“Response body is encoded. Click to decoded”</p>
-</blockquote>
-<p>只需点击提示按钮即可显示get到的信息，或者选择对应的Session，右击选择“decode selected session”即可。</p>
-]]></content>
-      <categories>
-        <category>tools</category>
-      </categories>
-      <tags>
-        <tag>Fiddler</tag>
       </tags>
   </entry>
   <entry>
@@ -2127,11 +2430,11 @@
       </categories>
       <tags>
         <tag>Agent</tag>
+        <tag>Tool Use</tag>
         <tag>Function Calling</tag>
         <tag>MCP</tag>
         <tag>Qwen-Agent</tag>
         <tag>FastMCP</tag>
-        <tag>Tool Use</tag>
       </tags>
   </entry>
   <entry>
@@ -2200,6 +2503,22 @@
         <tag>Gprinter</tag>
         <tag>打印机</tag>
         <tag>驱动</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Fiddler常見問題</title>
+    <url>/2016/10/16/Fiddler%E5%B8%B8%E8%A6%8B%E5%95%8F%E9%A1%8C/</url>
+    <content><![CDATA[<h2 id="无法显示会话结果"><a href="#无法显示会话结果" class="headerlink" title="无法显示会话结果"></a>无法显示会话结果</h2><p>可能是编码原因，一般Fiddler也会提示：</p>
+<blockquote>
+<p>“Response body is encoded. Click to decoded”</p>
+</blockquote>
+<p>只需点击提示按钮即可显示get到的信息，或者选择对应的Session，右击选择“decode selected session”即可。</p>
+]]></content>
+      <categories>
+        <category>tools</category>
+      </categories>
+      <tags>
+        <tag>Fiddler</tag>
       </tags>
   </entry>
   <entry>
@@ -2661,6 +2980,26 @@
       </tags>
   </entry>
   <entry>
+    <title>Windows常见问题</title>
+    <url>/2016/10/16/Windows%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98/</url>
+    <content><![CDATA[<h2 id="winxp"><a href="#winxp" class="headerlink" title="winxp"></a>winxp</h2><p>Windows XP Professional with Service Pack 2 (Simplified Chinese)<br>【key】<code>RT4H2-8WYHG-QKK6K-WWHJ2-9427X</code>(亲测可用)</p>
+<p><a href="http://infosec.blog.51cto.com/226250/322152">windows XP SP2 各种版本序列号</a></p>
+<h2 id="Win-7"><a href="#Win-7" class="headerlink" title="Win 7"></a>Win 7</h2><p>Windows 7 Professional with Service Pack 1 (x64) - DVD (Chinese-Simplified)<br>【key】<code>YKHFT-KW986-GK4PY-FDWYH-7TP9F</code>(亲测可用)</p>
+<p><a href="https://zhidao.baidu.com/question/2117879197329625547.html">win7 激活密钥</a></p>
+<h2 id="win10"><a href="#win10" class="headerlink" title="win10"></a>win10</h2><h3 id="自带中文输入法變繁体了"><a href="#自带中文输入法變繁体了" class="headerlink" title="自带中文输入法變繁体了"></a>自带中文输入法變繁体了</h3><p>解決方案：Ctrl + Shift + F 快速切换简体和繁体 參考自<a href="http://bbs.pcbeta.com/forum.php?mod=viewthread&tid=1705417&highlight=">微软极客社区</a></p>
+<h3 id="aam-updates-notifier自启"><a href="#aam-updates-notifier自启" class="headerlink" title="aam updates notifier自启"></a>aam updates notifier自启</h3><p>将Adobe的更新程序启动禁用后，每次开机之后，还是会看到Adobe的更新程序，感觉很是不爽，但又不舍得将软件卸载，很是纠结。后来在网上找到了一篇文章，给了我灵感，原来Adobe有一个任务计划程序，在win10搜索框中输入“任务”2个字，选择任务计划程序，果然有一个名为AdobeAAMUpdater的任务计划，右击将其禁用即可。重启电脑，你会发现该程序不再出现了，顿时觉得整个世界都清静多了(●’◡’●)</p>
+<p><a href="http://tvdv.blog.163.com/blog/static/772399920121051159183/">参考自网易博客 - 竹乐谷的日志</a></p>
+<h3 id="批量删除文件名中的空格"><a href="#批量删除文件名中的空格" class="headerlink" title="批量删除文件名中的空格"></a>批量删除文件名中的空格</h3><figure class="highlight bat"><table><tr><td class="code"><pre><span class="line">@<span class="built_in">echo</span> off&amp;<span class="built_in">setlocal</span> enabledelayedexpansion</span><br><span class="line"><span class="keyword">for</span> /f &quot;delims=&quot; <span class="variable">%%i</span> <span class="keyword">in</span> (&#x27;<span class="built_in">dir</span> /s/b *.*&#x27;) <span class="keyword">do</span> (</span><br><span class="line">    <span class="built_in">set</span> &quot;foo=<span class="variable">%%~</span>nxi&quot;</span><br><span class="line">    <span class="built_in">set</span> foo=!foo: =!</span><br><span class="line">    <span class="built_in">set</span> foo=!foo: =!</span><br><span class="line">    <span class="built_in">ren</span> &quot;<span class="variable">%%~</span>fi&quot; &quot;<span class="variable">!foo!</span>&quot;</span><br><span class="line">)</span><br><span class="line"><span class="keyword">exit</span></span><br></pre></td></tr></table></figure>
+]]></content>
+      <categories>
+        <category>tools</category>
+      </categories>
+      <tags>
+        <tag>windows</tag>
+        <tag>win10</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>Super-agent 架构：从单 Session 到持续在线的自主协作者</title>
     <url>/2026/11/14/Super-agent%E6%9E%B6%E6%9E%84-%E4%BB%8E%E5%8D%95Session%E5%88%B0%E6%8C%81%E7%BB%AD%E5%9C%A8%E7%BA%BF%E7%9A%84%E8%87%AA%E4%B8%BB%E5%8D%8F%E4%BD%9C%E8%80%85/</url>
     <content><![CDATA[<p>Coding Agent 已经越来越擅长完成单个复杂任务，但当任务数量增加时，新的瓶颈不再是模型会不会写代码，而是人能否持续跟踪多个 Session。</p>
@@ -2940,26 +3279,6 @@
       </tags>
   </entry>
   <entry>
-    <title>Windows常见问题</title>
-    <url>/2016/10/16/Windows%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98/</url>
-    <content><![CDATA[<h2 id="winxp"><a href="#winxp" class="headerlink" title="winxp"></a>winxp</h2><p>Windows XP Professional with Service Pack 2 (Simplified Chinese)<br>【key】<code>RT4H2-8WYHG-QKK6K-WWHJ2-9427X</code>(亲测可用)</p>
-<p><a href="http://infosec.blog.51cto.com/226250/322152">windows XP SP2 各种版本序列号</a></p>
-<h2 id="Win-7"><a href="#Win-7" class="headerlink" title="Win 7"></a>Win 7</h2><p>Windows 7 Professional with Service Pack 1 (x64) - DVD (Chinese-Simplified)<br>【key】<code>YKHFT-KW986-GK4PY-FDWYH-7TP9F</code>(亲测可用)</p>
-<p><a href="https://zhidao.baidu.com/question/2117879197329625547.html">win7 激活密钥</a></p>
-<h2 id="win10"><a href="#win10" class="headerlink" title="win10"></a>win10</h2><h3 id="自带中文输入法變繁体了"><a href="#自带中文输入法變繁体了" class="headerlink" title="自带中文输入法變繁体了"></a>自带中文输入法變繁体了</h3><p>解決方案：Ctrl + Shift + F 快速切换简体和繁体 參考自<a href="http://bbs.pcbeta.com/forum.php?mod=viewthread&tid=1705417&highlight=">微软极客社区</a></p>
-<h3 id="aam-updates-notifier自启"><a href="#aam-updates-notifier自启" class="headerlink" title="aam updates notifier自启"></a>aam updates notifier自启</h3><p>将Adobe的更新程序启动禁用后，每次开机之后，还是会看到Adobe的更新程序，感觉很是不爽，但又不舍得将软件卸载，很是纠结。后来在网上找到了一篇文章，给了我灵感，原来Adobe有一个任务计划程序，在win10搜索框中输入“任务”2个字，选择任务计划程序，果然有一个名为AdobeAAMUpdater的任务计划，右击将其禁用即可。重启电脑，你会发现该程序不再出现了，顿时觉得整个世界都清静多了(●’◡’●)</p>
-<p><a href="http://tvdv.blog.163.com/blog/static/772399920121051159183/">参考自网易博客 - 竹乐谷的日志</a></p>
-<h3 id="批量删除文件名中的空格"><a href="#批量删除文件名中的空格" class="headerlink" title="批量删除文件名中的空格"></a>批量删除文件名中的空格</h3><figure class="highlight bat"><table><tr><td class="code"><pre><span class="line">@<span class="built_in">echo</span> off&amp;<span class="built_in">setlocal</span> enabledelayedexpansion</span><br><span class="line"><span class="keyword">for</span> /f &quot;delims=&quot; <span class="variable">%%i</span> <span class="keyword">in</span> (&#x27;<span class="built_in">dir</span> /s/b *.*&#x27;) <span class="keyword">do</span> (</span><br><span class="line">    <span class="built_in">set</span> &quot;foo=<span class="variable">%%~</span>nxi&quot;</span><br><span class="line">    <span class="built_in">set</span> foo=!foo: =!</span><br><span class="line">    <span class="built_in">set</span> foo=!foo: =!</span><br><span class="line">    <span class="built_in">ren</span> &quot;<span class="variable">%%~</span>fi&quot; &quot;<span class="variable">!foo!</span>&quot;</span><br><span class="line">)</span><br><span class="line"><span class="keyword">exit</span></span><br></pre></td></tr></table></figure>
-]]></content>
-      <categories>
-        <category>tools</category>
-      </categories>
-      <tags>
-        <tag>windows</tag>
-        <tag>win10</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>Word常见问题</title>
     <url>/2017/03/06/Word%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98/</url>
     <content><![CDATA[<h2 id="Word-2016"><a href="#Word-2016" class="headerlink" title="Word 2016"></a>Word 2016</h2><h3 id="文字重叠"><a href="#文字重叠" class="headerlink" title="文字重叠"></a>文字重叠</h3><p>【Reason】计算机中没有相应的字体  </p>
@@ -3049,7 +3368,7 @@
 </ul>
 <ol>
 <li>先输入$ git remote rm origin</li>
-<li>再输入$ git remote add origin <a href="mailto:&#103;&#x69;&#116;&#x40;&#x63;&#x6e;&#x62;&#x2e;&#99;&#x6f;&#111;&#x6c;">git@cnb.cool</a>:iamyuzhe&#x2F;blog&#x2F;blog.git</li>
+<li>再输入$ git remote add origin <a href="mailto:&#x67;&#x69;&#x74;&#64;&#99;&#110;&#98;&#46;&#x63;&#x6f;&#x6f;&#x6c;">git@cnb.cool</a>:iamyuzhe&#x2F;blog&#x2F;blog.git</li>
 </ol>
 <h3 id="2-warning-LF-will-be-replaced-by-CRLF"><a href="#2-warning-LF-will-be-replaced-by-CRLF" class="headerlink" title="2. warning: LF will be replaced by CRLF"></a>2. warning: LF will be replaced by CRLF</h3><p>运行如下命令时；</p>
 <figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">$ git add .</span><br><span class="line">warning: LF will be replaced by CRLF in _config.yml.</span><br><span class="line">The file will have its original line endings in your working directory.</span><br></pre></td></tr></table></figure>
@@ -3641,6 +3960,22 @@
       </tags>
   </entry>
   <entry>
+    <title>正則表達式</title>
+    <url>/2016/10/16/%E6%AD%A3%E5%89%87%E8%A1%A8%E9%81%94%E5%BC%8F/</url>
+    <content><![CDATA[<h2 id="匹配任意字符"><a href="#匹配任意字符" class="headerlink" title="匹配任意字符"></a>匹配任意字符</h2><p>使用([\s\S]*)</p>
+<p>注：</p>
+<blockquote>
+<p>此不同于(.*),(.*)不匹配换行符\n, 而\s匹配任何空白字符，包括空格、制表符、换页符等等,\S匹配任何非空白字符,合起来，([\s\S]*)可匹配任意字符</p>
+</blockquote>
+]]></content>
+      <categories>
+        <category>tools</category>
+      </categories>
+      <tags>
+        <tag>正則表達式</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>把 Agent 接进飞书：从消息回调到可扩展 Gateway</title>
     <url>/2026/11/02/%E6%8A%8AAgent%E6%8E%A5%E8%BF%9B%E9%A3%9E%E4%B9%A6-%E4%BB%8E%E6%B6%88%E6%81%AF%E5%9B%9E%E8%B0%83%E5%88%B0%E5%8F%AF%E6%89%A9%E5%B1%95Gateway/</url>
     <content><![CDATA[<p>一个 Agent 在本地命令行里能回答问题，只能证明核心逻辑可以运行。要让它真正服务团队，还需要解决另一个问题：用户如何在飞书、Slack、Teams 或 Discord 中找到它，它又如何稳定地接收消息、保持会话并返回结果？</p>
@@ -3818,76 +4153,20 @@
       </tags>
   </entry>
   <entry>
-    <title>电影集结号</title>
-    <url>/2017/01/14/%E7%94%B5%E5%BD%B1%E9%9B%86%E7%BB%93%E5%8F%B7/</url>
-    <content><![CDATA[<h2 id="动漫"><a href="#动漫" class="headerlink" title="动漫"></a>动漫</h2><blockquote>
-<ul>
-<li>头脑特工队</li>
-<li>疯狂动物城</li>
-<li>守护者联盟</li>
-</ul>
-</blockquote>
-<h2 id="喜剧"><a href="#喜剧" class="headerlink" title="喜剧"></a>喜剧</h2><blockquote>
-<ul>
-<li>喜剧之王</li>
-<li>厨子戏子痞子</li>
-<li>人再囧途之泰囧</li>
-<li>葬礼上的的死亡</li>
-<li>憨豆特工</li>
-<li>Bride Wars</li>
-<li>Yours Mine and Ours</li>
-<li>Welcome</li>
-</ul>
-</blockquote>
-<h2 id="爱情"><a href="#爱情" class="headerlink" title="爱情"></a>爱情</h2><blockquote>
-<ul>
-<li>泰坦尼克号(我心永恒)</li>
-<li>毕业生</li>
-<li>风月俏佳人</li>
-<li>大话西游(一生所爱)</li>
-<li>倩女幽魂</li>
-<li>古今大战秦俑情(焚心以火)</li>
-<li>青蛇(流光飞舞)</li>
-<li>假如爱有天意</li>
-<li>滚滚红尘</li>
-<li>再生缘</li>
-<li>唐伯虎点秋香</li>
-<li>布达佩斯之恋</li>
-<li>东邪西毒</li>
-</ul>
-</blockquote>
-<h2 id="动作"><a href="#动作" class="headerlink" title="动作"></a>动作</h2><h2 id="武侠"><a href="#武侠" class="headerlink" title="武侠"></a>武侠</h2><blockquote>
-<ul>
-<li>卧虎藏龙</li>
-</ul>
-</blockquote>
-<h2 id="奇幻"><a href="#奇幻" class="headerlink" title="奇幻"></a>奇幻</h2><blockquote>
-<ul>
-<li>捉妖记</li>
-</ul>
-</blockquote>
-<h2 id="剧情"><a href="#剧情" class="headerlink" title="剧情"></a>剧情</h2><blockquote>
-<ul>
-<li>美丽心灵</li>
-<li>闻香识女人</li>
-<li>追风筝的人</li>
-<li>光辉岁月</li>
-<li>霸王别姬</li>
-<li>天使之城</li>
-<li>保镖</li>
-<li>海上钢琴师</li>
-<li>辛德勒的名单</li>
-<li>西西里的美丽传说</li>
-<li>色戒 2002 主演：古桑 钟丽缇</li>
-</ul>
+    <title>诗词集</title>
+    <url>/2017/04/26/%E8%AF%97%E8%AF%8D%E9%9B%86/</url>
+    <content><![CDATA[<h2 id="2017年4月26日"><a href="#2017年4月26日" class="headerlink" title="2017年4月26日"></a>2017年4月26日</h2><p>个人生活照寄语</p>
+<p>春有百花秋有月,<br>夏有凉风冬有雪。<br>本无闲事挂心头,<br>处处人间好时节。</p>
+<blockquote>
+<p>改编自宋朝无门慧开禅师所作《无门关》一书</p>
 </blockquote>
 ]]></content>
       <categories>
         <category>life</category>
       </categories>
       <tags>
-        <tag>movie</tag>
-        <tag>电影</tag>
+        <tag>诗词</tag>
+        <tag>life</tag>
       </tags>
   </entry>
   <entry>
@@ -3951,22 +4230,6 @@
       <tags>
         <tag>软件开发</tag>
         <tag>流程</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>正則表達式</title>
-    <url>/2016/10/16/%E6%AD%A3%E5%89%87%E8%A1%A8%E9%81%94%E5%BC%8F/</url>
-    <content><![CDATA[<h2 id="匹配任意字符"><a href="#匹配任意字符" class="headerlink" title="匹配任意字符"></a>匹配任意字符</h2><p>使用([\s\S]*)</p>
-<p>注：</p>
-<blockquote>
-<p>此不同于(.*),(.*)不匹配换行符\n, 而\s匹配任何空白字符，包括空格、制表符、换页符等等,\S匹配任何非空白字符,合起来，([\s\S]*)可匹配任意字符</p>
-</blockquote>
-]]></content>
-      <categories>
-        <category>tools</category>
-      </categories>
-      <tags>
-        <tag>正則表達式</tag>
       </tags>
   </entry>
   <entry>
@@ -4274,6 +4537,79 @@
       </tags>
   </entry>
   <entry>
+    <title>电影集结号</title>
+    <url>/2017/01/14/%E7%94%B5%E5%BD%B1%E9%9B%86%E7%BB%93%E5%8F%B7/</url>
+    <content><![CDATA[<h2 id="动漫"><a href="#动漫" class="headerlink" title="动漫"></a>动漫</h2><blockquote>
+<ul>
+<li>头脑特工队</li>
+<li>疯狂动物城</li>
+<li>守护者联盟</li>
+</ul>
+</blockquote>
+<h2 id="喜剧"><a href="#喜剧" class="headerlink" title="喜剧"></a>喜剧</h2><blockquote>
+<ul>
+<li>喜剧之王</li>
+<li>厨子戏子痞子</li>
+<li>人再囧途之泰囧</li>
+<li>葬礼上的的死亡</li>
+<li>憨豆特工</li>
+<li>Bride Wars</li>
+<li>Yours Mine and Ours</li>
+<li>Welcome</li>
+</ul>
+</blockquote>
+<h2 id="爱情"><a href="#爱情" class="headerlink" title="爱情"></a>爱情</h2><blockquote>
+<ul>
+<li>泰坦尼克号(我心永恒)</li>
+<li>毕业生</li>
+<li>风月俏佳人</li>
+<li>大话西游(一生所爱)</li>
+<li>倩女幽魂</li>
+<li>古今大战秦俑情(焚心以火)</li>
+<li>青蛇(流光飞舞)</li>
+<li>假如爱有天意</li>
+<li>滚滚红尘</li>
+<li>再生缘</li>
+<li>唐伯虎点秋香</li>
+<li>布达佩斯之恋</li>
+<li>东邪西毒</li>
+</ul>
+</blockquote>
+<h2 id="动作"><a href="#动作" class="headerlink" title="动作"></a>动作</h2><h2 id="武侠"><a href="#武侠" class="headerlink" title="武侠"></a>武侠</h2><blockquote>
+<ul>
+<li>卧虎藏龙</li>
+</ul>
+</blockquote>
+<h2 id="奇幻"><a href="#奇幻" class="headerlink" title="奇幻"></a>奇幻</h2><blockquote>
+<ul>
+<li>捉妖记</li>
+</ul>
+</blockquote>
+<h2 id="剧情"><a href="#剧情" class="headerlink" title="剧情"></a>剧情</h2><blockquote>
+<ul>
+<li>美丽心灵</li>
+<li>闻香识女人</li>
+<li>追风筝的人</li>
+<li>光辉岁月</li>
+<li>霸王别姬</li>
+<li>天使之城</li>
+<li>保镖</li>
+<li>海上钢琴师</li>
+<li>辛德勒的名单</li>
+<li>西西里的美丽传说</li>
+<li>色戒 2002 主演：古桑 钟丽缇</li>
+</ul>
+</blockquote>
+]]></content>
+      <categories>
+        <category>life</category>
+      </categories>
+      <tags>
+        <tag>movie</tag>
+        <tag>电影</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>雅思口语从 6 分到 7 分：先判断你卡在哪里</title>
     <url>/2026/11/01/%E9%9B%85%E6%80%9D%E5%8F%A3%E8%AF%AD%E4%BB%8E6%E5%88%86%E5%88%B07%E5%88%86/</url>
     <content><![CDATA[<p>有些考生第一次拿到雅思口语 6.5，一个月后再考变成 6，再过一段时间还是 6.5。投入了更多时间，成绩却始终没有突破。</p>
@@ -4467,23 +4803,6 @@
         <tag>IELTS</tag>
         <tag>雅思口语</tag>
         <tag>英语学习</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>诗词集</title>
-    <url>/2017/04/26/%E8%AF%97%E8%AF%8D%E9%9B%86/</url>
-    <content><![CDATA[<h2 id="2017年4月26日"><a href="#2017年4月26日" class="headerlink" title="2017年4月26日"></a>2017年4月26日</h2><p>个人生活照寄语</p>
-<p>春有百花秋有月,<br>夏有凉风冬有雪。<br>本无闲事挂心头,<br>处处人间好时节。</p>
-<blockquote>
-<p>改编自宋朝无门慧开禅师所作《无门关》一书</p>
-</blockquote>
-]]></content>
-      <categories>
-        <category>life</category>
-      </categories>
-      <tags>
-        <tag>诗词</tag>
-        <tag>life</tag>
       </tags>
   </entry>
   <entry>
