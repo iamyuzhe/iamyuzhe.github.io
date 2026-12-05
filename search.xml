@@ -1093,19 +1093,19 @@
     <url>/2026/11/16/Agent%E8%87%AA%E4%B8%BB%E8%A7%84%E5%88%92-ReAct%E6%B7%B1%E6%80%9D%E7%86%9F%E8%99%91%E5%B7%A5%E4%BD%9C%E6%B5%81%E4%B8%8E%E6%B7%B7%E5%90%88%E8%B7%AF%E7%94%B1/</url>
     <content><![CDATA[<p>Agent 设计中最重要的问题，不是“怎样让模型思考得更多”，而是 <strong>哪些决策可以交给模型，哪些路径应该由代码固定下来</strong>。</p>
 <p>简单查询如果先做五步规划，会平白增加延迟和成本；复杂投研如果只让模型临时选择一个工具，又很难覆盖数据收集、方案比较、风险分析和报告生成。真正可用的系统，需要根据任务的不确定性、风险和成本，在快速反应与深度规划之间分配自主性。</p>
-<p>这篇文章整理自知乎知学堂课程 <strong>《Agent 的自主规划与工具开发》</strong>。课程用私募基金问答和智能投研助手，演示了三种 Agent 模式：<a href="https://www.zhihu.com/xen/market/training/training-video/2043036394558338337/2088281822111256653?education_channel_code=ZHZN-d62bb90dfad9e02">cite:1</a></p>
+<p>以私募基金问答和智能投研助手为例，可以将 Agent 的控制策略分为三种模式：</p>
 <ol>
 <li>反应式：通过 ReAct 快速选择工具；</li>
 <li>深思熟虑式：通过固定工作流分步完成复杂任务；</li>
 <li>混合式：先识别意图，再路由到不同处理路径。</li>
 </ol>
-<p>本文结合 ReAct 和 Generative Agents 原始论文、LangGraph 当前官方文档，以及 Anthropic 的 Agent 工程经验，对课程中的概念和实现做进一步整理。<a href="https://arxiv.org/abs/2304.03442">cite:2</a><a href="https://docs.langchain.com/oss/python/langgraph/graph-api">cite:4</a><a href="https://www.anthropic.com/research/building-effective-agents">cite:6</a></p>
+<p>本文结合 ReAct 和 Generative Agents 原始论文、LangGraph 当前官方文档，以及 Anthropic 的 Agent 工程经验，梳理这些模式的概念和实现方法。<a href="https://arxiv.org/abs/2304.03442">cite:2</a><a href="https://docs.langchain.com/oss/python/langgraph/graph-api">cite:4</a><a href="https://www.anthropic.com/research/building-effective-agents">cite:6</a></p>
 <span id="more"></span>
 
 <h2 id="一、Agent-不是只有一个大模型"><a href="#一、Agent-不是只有一个大模型" class="headerlink" title="一、Agent 不是只有一个大模型"></a>一、Agent 不是只有一个大模型</h2><p>大模型提供语言理解和推理能力，但完整 Agent 通常还需要工具、记忆、状态和控制流：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Agent</span><br><span class="line">├── Model：理解、推理与生成</span><br><span class="line">├── Tools：查询或改变外部环境</span><br><span class="line">├── Memory：保留短期上下文和长期经验</span><br><span class="line">├── State：记录当前任务的共享状态</span><br><span class="line">└── Control Flow：决定下一步执行什么</span><br></pre></td></tr></table></figure>
 
-<p>课程引用了 Generative Agents 的小镇实验。该研究让 25 个生成式 Agent 在类似《模拟人生》的沙盒中生活，并用自然语言记录经历。Agent 会检索记忆、形成更高层次的反思，再据此规划行为。论文的消融实验表明，观察、规划和反思都对行为可信度有重要贡献。<a href="https://arxiv.org/abs/2304.03442">cite:3</a></p>
+<p>Generative Agents 的小镇实验让 25 个生成式 Agent 在类似《模拟人生》的沙盒中生活，并用自然语言记录经历。Agent 会检索记忆、形成更高层次的反思，再据此规划行为。论文的消融实验表明，观察、规划和反思都对行为可信度有重要贡献。<a href="https://arxiv.org/abs/2304.03442">cite:3</a></p>
 <p>这个例子说明：角色提示词只能定义“它是谁”，不能单独解决“它记得什么、现在处于什么状态、接下来怎样行动”。</p>
 <h2 id="二、先区分工作流与-Agent"><a href="#二、先区分工作流与-Agent" class="headerlink" title="二、先区分工作流与 Agent"></a>二、先区分工作流与 Agent</h2><p>“Agent”在行业里有宽泛和狭义两种用法。宽泛定义可以把所有由大模型参与的自动化系统都称为 Agentic System；狭义定义则强调模型是否动态控制执行过程。</p>
 <p>Anthropic 和 LangGraph 当前官方资料采用了相近的区分：<a href="https://www.anthropic.com/research/building-effective-agents">cite:4</a></p>
@@ -1132,7 +1132,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">确定任务：输入 → 固定步骤 A → 固定步骤 B → 固定步骤 C → 输出</span><br><span class="line"></span><br><span class="line">开放任务：输入 → 模型观察 → 选择工具 → 获取反馈 → 再决策 → 输出</span><br></pre></td></tr></table></figure>
 
 <p>一个成熟系统经常同时包含二者。Agent 可以把一段固定工作流当作工具调用；工作流中的某个节点也可以运行一个具备动态工具选择能力的 Agent。</p>
-<h2 id="三、三种模式的核心差异"><a href="#三、三种模式的核心差异" class="headerlink" title="三、三种模式的核心差异"></a>三、三种模式的核心差异</h2><p>课程把自主规划分成反应式、深思熟虑式和混合式。这不是三个互斥框架，而是三种控制策略。</p>
+<h2 id="三、三种模式的核心差异"><a href="#三、三种模式的核心差异" class="headerlink" title="三、三种模式的核心差异"></a>三、三种模式的核心差异</h2><p>自主规划可以分成反应式、深思熟虑式和混合式。这不是三个互斥框架，而是三种控制策略。</p>
 <table>
 <thead>
 <tr>
@@ -1167,12 +1167,12 @@
 <li>完成任务所需步骤是否可以提前确定；</li>
 <li>错误选择的成本是否足以支持更多推理和校验。</li>
 </ol>
-<h2 id="四、反应式-Agent：用-ReAct-连接推理与行动"><a href="#四、反应式-Agent：用-ReAct-连接推理与行动" class="headerlink" title="四、反应式 Agent：用 ReAct 连接推理与行动"></a>四、反应式 Agent：用 ReAct 连接推理与行动</h2><p>课程的第一个实战是私募基金问答助手。系统提供多个知识查询工具，让模型根据问题自行选择工具、读取结果并组织回答。</p>
+<h2 id="四、反应式-Agent：用-ReAct-连接推理与行动"><a href="#四、反应式-Agent：用-ReAct-连接推理与行动" class="headerlink" title="四、反应式 Agent：用 ReAct 连接推理与行动"></a>四、反应式 Agent：用 ReAct 连接推理与行动</h2><p>以私募基金问答助手为例，系统提供多个知识查询工具，让模型根据问题自行选择工具、读取结果并组织回答。</p>
 <p>其核心可以抽象为：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Question</span><br><span class="line">   ↓</span><br><span class="line">Reason：理解问题，判断需要什么信息</span><br><span class="line">   ↓</span><br><span class="line">Action：选择工具并生成参数</span><br><span class="line">   ↓</span><br><span class="line">Observation：读取工具结果</span><br><span class="line">   ↓</span><br><span class="line">Reason：判断信息是否足够</span><br><span class="line">   ├── 否 → 再次 Action</span><br><span class="line">   └── 是 → Final Answer</span><br></pre></td></tr></table></figure>
 
 <p>这就是 ReAct，即 Reasoning + Acting。ReAct 论文由 Shunyu Yao 等人于 2022 年提交，核心不是“先想完再行动”，而是让推理轨迹与外部行动交错进行：推理用于维护和更新行动计划，行动用于从知识库或环境获取新信息。<a href="https://arxiv.org/abs/2210.03629">cite:2</a></p>
-<h3 id="工具描述是决策接口"><a href="#工具描述是决策接口" class="headerlink" title="工具描述是决策接口"></a>工具描述是决策接口</h3><p>模型看不到函数的真实业务意图，只能依赖名称、描述和参数 Schema 做选择。课程使用 LangChain 装饰器把 Python 函数注册为工具，函数文档会成为工具描述的一部分。</p>
+<h3 id="工具描述是决策接口"><a href="#工具描述是决策接口" class="headerlink" title="工具描述是决策接口"></a>工具描述是决策接口</h3><p>模型看不到函数的真实业务意图，只能依赖名称、描述和参数 Schema 做选择。使用 LangChain 装饰器可以把 Python 函数注册为工具，函数文档会成为工具描述的一部分。</p>
 <figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="meta">@tool</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">search_rules_by_keyword</span>(<span class="params">keyword: <span class="built_in">str</span></span>) -&gt; <span class="built_in">str</span>:</span><br><span class="line">    <span class="string">&quot;&quot;&quot;按关键词查询私募基金监管规则。&quot;&quot;&quot;</span></span><br><span class="line">    ...</span><br></pre></td></tr></table></figure>
 
 <p>如果工具描述不完整，模型就可能生成知识库中不存在的类别；如果多个工具高度重叠，同一个问题也可能在不同运行中走不同工具。</p>
@@ -1185,13 +1185,13 @@
 <li>无结果、参数错误、权限不足使用不同错误；</li>
 <li>返回结果保持稳定、紧凑、可验证。</li>
 </ul>
-<h3 id="Agentic-RAG-与固定-RAG"><a href="#Agentic-RAG-与固定-RAG" class="headerlink" title="Agentic RAG 与固定 RAG"></a>Agentic RAG 与固定 RAG</h3><p>课程还对比了两种知识检索方式：</p>
+<h3 id="Agentic-RAG-与固定-RAG"><a href="#Agentic-RAG-与固定-RAG" class="headerlink" title="Agentic RAG 与固定 RAG"></a>Agentic RAG 与固定 RAG</h3><p>知识检索可以采用两种方式：</p>
 <p><strong>固定 RAG</strong> 在流程开始时根据原始问题检索一次，再把结果交给模型。它的路径稳定、容易复现，但无法响应推理过程中临时出现的新信息需求。</p>
 <p><strong>Agentic RAG</strong> 把检索包装为工具。模型可以在中间步骤发起查询、调整关键词或尝试另一种检索方式，灵活性更高，但也增加了选择错误、循环调用和成本失控的可能。</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">固定 RAG：</span><br><span class="line">Query → Retrieve → Generate</span><br><span class="line"></span><br><span class="line">Agentic RAG：</span><br><span class="line">Query → Reason → Retrieve → Observe</span><br><span class="line">                 ↑           ↓</span><br><span class="line">                 └── Refine ─┘</span><br></pre></td></tr></table></figure>
 
 <p>如果任务只需要一次稳定召回，固定流程通常更合适；只有当检索需求会在推理中变化时，动态工具才真正有价值。</p>
-<h2 id="五、深思熟虑式：把复杂任务拆成可验证阶段"><a href="#五、深思熟虑式：把复杂任务拆成可验证阶段" class="headerlink" title="五、深思熟虑式：把复杂任务拆成可验证阶段"></a>五、深思熟虑式：把复杂任务拆成可验证阶段</h2><p>课程的第二个实战是智能投研助手。它没有让模型直接回答“应该买什么”，而是把任务拆成多个阶段：</p>
+<h2 id="五、深思熟虑式：把复杂任务拆成可验证阶段"><a href="#五、深思熟虑式：把复杂任务拆成可验证阶段" class="headerlink" title="五、深思熟虑式：把复杂任务拆成可验证阶段"></a>五、深思熟虑式：把复杂任务拆成可验证阶段</h2><p>智能投研助手可以将“应该买什么”这样的复杂问题拆成多个阶段：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">市场感知</span><br><span class="line">   ↓</span><br><span class="line">环境建模</span><br><span class="line">   ↓</span><br><span class="line">生成候选方案</span><br><span class="line">   ↓</span><br><span class="line">比较与决策</span><br><span class="line">   ↓</span><br><span class="line">生成报告</span><br></pre></td></tr></table></figure>
 
 <p>每个节点只处理一个相对清晰的问题，输出进入共享状态，成为后续节点的输入。相比一个超长 Prompt，这种拆分有三个优势：</p>
@@ -1212,7 +1212,7 @@
 <li>需要作为持久化或恢复边界。</li>
 </ul>
 <p>LangGraph 官方文档也强调，节点是工作单元、检查点和重试边界。固定解析、检索或确定性函数不一定都要拆成独立节点，除非确实需要这些边界。<a href="https://docs.langchain.com/oss/python/langgraph/graph-api">cite:5</a></p>
-<h2 id="六、LangGraph-的-State、Node-与-Edge"><a href="#六、LangGraph-的-State、Node-与-Edge" class="headerlink" title="六、LangGraph 的 State、Node 与 Edge"></a>六、LangGraph 的 State、Node 与 Edge</h2><p>课程使用 LangGraph 编排投研流程。按照当前官方定义，一个图由三部分组成：<a href="https://docs.langchain.com/oss/python/langgraph/graph-api">cite:5</a></p>
+<h2 id="六、LangGraph-的-State、Node-与-Edge"><a href="#六、LangGraph-的-State、Node-与-Edge" class="headerlink" title="六、LangGraph 的 State、Node 与 Edge"></a>六、LangGraph 的 State、Node 与 Edge</h2><p>可以使用 LangGraph 编排投研流程。按照当前官方定义，一个图由三部分组成：<a href="https://docs.langchain.com/oss/python/langgraph/graph-api">cite:5</a></p>
 <ul>
 <li><strong>State</strong>：应用的共享状态快照；</li>
 <li><strong>Node</strong>：读取状态、执行工作并返回部分更新的函数；</li>
@@ -1231,7 +1231,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Model</span><br><span class="line">  ├── 有 tool_calls → ToolNode → Model</span><br><span class="line">  └── 无 tool_calls → END</span><br></pre></td></tr></table></figure>
 
 <p>循环必须配置清晰的停止条件，例如最大调用次数、总成本、超时、连续无进展次数或业务完成信号。否则“自主”很容易变成无限重试。</p>
-<h2 id="七、混合式-Agent：先路由，再决定推理预算"><a href="#七、混合式-Agent：先路由，再决定推理预算" class="headerlink" title="七、混合式 Agent：先路由，再决定推理预算"></a>七、混合式 Agent：先路由，再决定推理预算</h2><p>课程的第三个实战把前两种模式组合起来。系统先通过协调层判断任务类型：</p>
+<h2 id="七、混合式-Agent：先路由，再决定推理预算"><a href="#七、混合式-Agent：先路由，再决定推理预算" class="headerlink" title="七、混合式 Agent：先路由，再决定推理预算"></a>七、混合式 Agent：先路由，再决定推理预算</h2><p>混合式 Agent 将前两种模式组合起来。系统先通过协调层判断任务类型：</p>
 <ul>
 <li>指数、账户状态、概念解释等简单查询进入快速路径；</li>
 <li>投资组合调整、长期财务规划等复杂任务进入深度路径。</li>
@@ -1272,7 +1272,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">安全与权限硬规则</span><br><span class="line">       ↓</span><br><span class="line">高置信度确定性路由</span><br><span class="line">       ↓</span><br><span class="line">LLM 语义路由</span><br><span class="line">       ↓</span><br><span class="line">低置信度澄清或人工处理</span><br></pre></td></tr></table></figure>
 
 <p>路由结果也应使用结构化输出，并保留 <code>route</code>、<code>reason</code>、<code>confidence</code> 和关键特征，方便离线评估误路由。</p>
-<h2 id="八、所谓“自主开发工具”究竟是什么"><a href="#八、所谓“自主开发工具”究竟是什么" class="headerlink" title="八、所谓“自主开发工具”究竟是什么"></a>八、所谓“自主开发工具”究竟是什么</h2><p>课程中有人提问：Agent 能否发现现有工具都不好用，然后自己写一个新工具？</p>
+<h2 id="八、所谓“自主开发工具”究竟是什么"><a href="#八、所谓“自主开发工具”究竟是什么" class="headerlink" title="八、所谓“自主开发工具”究竟是什么"></a>八、所谓“自主开发工具”究竟是什么</h2><p>Agent 能否发现现有工具都不好用，然后自己写一个新工具？</p>
 <p>答案是：可以，但这不是模型凭空获得的能力。系统必须预先提供一组元工具，例如：</p>
 <ul>
 <li>创建或修改代码文件；</li>
@@ -1330,7 +1330,7 @@
 </tr>
 </tbody></table>
 <p>让确定性逻辑回归代码，可以减少 Token 成本、提高可复现性，也使测试更直接。</p>
-<h2 id="十、从课程案例提炼出的工程方法"><a href="#十、从课程案例提炼出的工程方法" class="headerlink" title="十、从课程案例提炼出的工程方法"></a>十、从课程案例提炼出的工程方法</h2><h3 id="1-从最简单架构开始"><a href="#1-从最简单架构开始" class="headerlink" title="1. 从最简单架构开始"></a>1. 从最简单架构开始</h3><p>先验证单次模型调用能否解决问题，再逐步增加检索、工具、工作流和动态路由。Anthropic 的工程建议同样强调：只有当复杂度能够被评估证明有效时，才继续增加多步 Agent 结构。<a href="https://www.anthropic.com/research/building-effective-agents">cite:6</a></p>
+<h2 id="十、Agent-设计的工程方法"><a href="#十、Agent-设计的工程方法" class="headerlink" title="十、Agent 设计的工程方法"></a>十、Agent 设计的工程方法</h2><h3 id="1-从最简单架构开始"><a href="#1-从最简单架构开始" class="headerlink" title="1. 从最简单架构开始"></a>1. 从最简单架构开始</h3><p>先验证单次模型调用能否解决问题，再逐步增加检索、工具、工作流和动态路由。Anthropic 的工程建议同样强调：只有当复杂度能够被评估证明有效时，才继续增加多步 Agent 结构。<a href="https://www.anthropic.com/research/building-effective-agents">cite:6</a></p>
 <h3 id="2-用任务风险分配推理预算"><a href="#2-用任务风险分配推理预算" class="headerlink" title="2. 用任务风险分配推理预算"></a>2. 用任务风险分配推理预算</h3><ul>
 <li>简单、低风险、可逆操作走快速路径；</li>
 <li>多步骤、高价值、需要比较方案的任务走深度路径；</li>
@@ -1387,7 +1387,6 @@
 </ul>
 <p>架构的目标不是最大化自主性，而是在质量、延迟、成本和风险之间找到可验证的平衡。先画清楚任务路径，再决定哪里需要模型，这比先选框架、再往里面塞业务更可靠。</p>
 <h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ol>
-<li><a href="https://www.zhihu.com/xen/market/training/training-video/2043036394558338337/2088281822111256653?education_channel_code=ZHZN-d62bb90dfad9e02">知乎知学堂：《Agent 的自主规划与工具开发》</a></li>
 <li><a href="https://arxiv.org/abs/2210.03629">Yao et al.：ReAct: Synergizing Reasoning and Acting in Language Models</a></li>
 <li><a href="https://arxiv.org/abs/2304.03442">Park et al.：Generative Agents: Interactive Simulacra of Human Behavior</a></li>
 <li><a href="https://docs.langchain.com/oss/python/langgraph/workflows-agents">LangGraph：Workflows and Agents</a></li>
@@ -1584,66 +1583,6 @@
       <tags>
         <tag>Android</tag>
         <tag>語法</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>C#使用</title>
-    <url>/2016/10/15/C-%E4%BD%BF%E7%94%A8/</url>
-    <content><![CDATA[<h2 id="1-模拟登陆"><a href="#1-模拟登陆" class="headerlink" title="1. 模拟登陆"></a>1. 模拟登陆</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line">HttpWebRequest request = <span class="literal">null</span>;  <span class="comment">//提供 WebRequest 类的 HTTP 特定的实现。</span></span><br><span class="line">HttpWebResponse response = <span class="literal">null</span>;    <span class="comment">//提供 WebResponse 类的 HTTP 特定的实现</span></span><br><span class="line"><span class="keyword">try</span> </span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">//提交的信息，包括用户名和密码等信息</span></span><br><span class="line">    <span class="built_in">string</span> postdata = <span class="string">&quot;uid=&quot;</span> + account + <span class="string">&quot;&amp;pwd=&quot;</span> + password;</span><br><span class="line">    <span class="comment">//抽象类的静态方法可直接调用,初始化新的WebRequest实例化web访问类</span></span><br><span class="line">    request = (HttpWebRequest)WebRequest.Create(loginUrl);</span><br><span class="line">    <span class="comment">//request.Credentials:获取或设置请求的身份验证信息;</span></span><br><span class="line">    <span class="comment">//CredentialCache.DefaultCredentials:获取应用程序的系统凭据,</span></span><br><span class="line">    <span class="comment">//对于 ASP.NET应用程序，默认凭据是已登录的用户或正被模拟的用户的用户凭据。</span></span><br><span class="line">    request.Credentials = CredentialCache.DefaultCredentials;</span><br><span class="line">    request.Method = <span class="string">&quot;POST&quot;</span>;<span class="comment">//数据提交方式为POST</span></span><br><span class="line"></span><br><span class="line">    <span class="comment">//request.ContentType:获取或设置传入请求的 MIME 内容类型。</span></span><br><span class="line">    request.ContentType = <span class="string">&quot;application/x-www-form-urlencoded&quot;</span>;    <span class="comment">//模拟头 </span></span><br><span class="line">    <span class="comment">//request.AllowAutoRedirect：获取或设置一个值，该值指示请求是否应跟随重定向响应；</span></span><br><span class="line">    <span class="comment">//如果请求应自动跟随 Internet 资源的重定向响应，则为 true，否则为 false。默认值为 true。</span></span><br><span class="line">    request.AllowAutoRedirect = <span class="literal">false</span>;   <span class="comment">// 不用需自动跳转</span></span><br><span class="line"></span><br><span class="line">    <span class="comment">//必须设置CookieContainer存储请求返回的Cookies</span></span><br><span class="line">    <span class="keyword">if</span> (CookieContainer != <span class="literal">null</span>)</span><br><span class="line">    &#123;</span><br><span class="line">        request.CookieContainer = CookieContainer;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">else</span></span><br><span class="line">    &#123;</span><br><span class="line">        request.CookieContainer = <span class="keyword">new</span> CookieContainer();</span><br><span class="line">        CookieContainer = request.CookieContainer;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="comment">//保持TCP连接</span></span><br><span class="line">    request.KeepAlive = <span class="literal">true</span>;</span><br><span class="line">    <span class="comment">//提交请求  </span></span><br><span class="line">    <span class="built_in">byte</span>[] postdatabytes = Encoding.UTF8.GetBytes(postdata); <span class="comment">//对指定字符集进行编码</span></span><br><span class="line">    request.ContentLength = postdatabytes.Length;</span><br><span class="line">    Stream stream;</span><br><span class="line">    stream = request.GetRequestStream();  <span class="comment">//返回一个数据流为HttpWebRequest发送数据</span></span><br><span class="line">    <span class="comment">//设置POST 数据，向当前流中写入postdatabytes字节序列，其中0为postdatabytes从0开始的字节偏移量</span></span><br><span class="line">    <span class="comment">//postdatabytes.Length要写入当前流的字节数。</span></span><br><span class="line">    stream.Write(postdatabytes, <span class="number">0</span>, postdatabytes.Length); </span><br><span class="line">    stream.Close();</span><br><span class="line"></span><br><span class="line">    <span class="comment">//接收响应</span></span><br><span class="line">    response = (HttpWebResponse)request.GetResponse(); <span class="comment">//返回对 Internet 请求的响应。</span></span><br><span class="line">    <span class="comment">//获取包含与特定 URI（request.RequestUri） 关联的 Cookie 实例的 CookieCollection。</span></span><br><span class="line">    response.Cookies = request.CookieContainer.GetCookies(request.RequestUri);</span><br><span class="line">    CookieCollection cook = response.Cookies;</span><br><span class="line">    <span class="comment">//返回一个 HTTP Cookie 标头，其中包含表示由分号分隔的与特定 URI 关联的Cookie 实例的字符串。</span></span><br><span class="line">    <span class="built_in">string</span> strcookieheader = request.CookieContainer.GetCookieHeader(request.RequestUri);</span><br><span class="line">    CookiesString = strcookieheader;</span><br><span class="line">    <span class="comment">//取下一次GET跳转地址  </span></span><br><span class="line">    <span class="comment">//实现一个 TextReader，使其以gb2312编码从字节流中读取字符。</span></span><br><span class="line">    StreamReader sr = <span class="keyword">new</span> StreamReader(response.GetResponseStream(), Encoding.GetEncoding(<span class="string">&quot;gb2312&quot;</span>));</span><br><span class="line">    <span class="built_in">string</span> content = sr.ReadToEnd(); <span class="comment">//读取来自流的当前位置到结尾的所有字符。</span></span><br><span class="line">    sr.Close(); <span class="comment">//关闭 StreamReader 对象和基础流，并释放与读取器关联的所有系统资源</span></span><br><span class="line">    request.Abort();    <span class="comment">//取消对 Internet 资源的请求。</span></span><br><span class="line">    response.Close();   <span class="comment">//Close 方法关闭响应流，并通过其他请求将释放与重复使用的资源的连接。</span></span><br><span class="line">    <span class="comment">//依据登陆成功后返回的Page信息，求出下次请求的url</span></span><br><span class="line">    <span class="comment">//每个网站登陆后加载的Url和顺序不尽相同，以下两步需根据实际情况做特殊处理，从而得到下次请求的URL</span></span><br><span class="line">    <span class="built_in">string</span>[] substr = content.Split(<span class="keyword">new</span> <span class="built_in">char</span>[] &#123; <span class="string">&#x27;&quot;&#x27;</span> &#125;);</span><br><span class="line">    NextRequestUrl = <span class="string">&quot;http://zcgl.wzu.edu.cn/plat/&quot;</span> + substr[<span class="number">1</span>];   </span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">catch</span> (WebException ex)</span><br><span class="line">&#123;</span><br><span class="line">    MessageBox.Show(<span class="built_in">string</span>.Format(<span class="string">&quot;登陆时出错，详细信息：&#123;0&#125;&quot;</span>, ex.Message));</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<p>补充：</p>
-<ul>
-<li>CookieContainer: 装载返回的cookies的容器</li>
-<li>form的enctype属性为编码方式，分两种：  <ol>
-<li><p>application&#x2F;x-www-form-urlencoded，默认值。action为get时，把form数据转换成一个字串（name1&#x3D;value1&amp;name2&#x3D;value2…），append到url后面，用?分割；当action为post时，浏览器把form数据封装到http body中，然后发送到server。  </p>
-</li>
-<li><p>multipart&#x2F;form-data，type&#x3D;file时使用，浏览器会把整个表单以控件为单位分割，并为每个部分加上Content-Disposition(form-data或者file),Content-Type(默认为text&#x2F;plain),name(控件name)等信息，并加上分割符(boundary)。</p>
-</li>
-</ol>
-</li>
-</ul>
-<h2 id="2-获取指定页面的内容"><a href="#2-获取指定页面的内容" class="headerlink" title="2. 获取指定页面的内容"></a>2. 获取指定页面的内容</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line">HttpWebRequest request = <span class="literal">null</span>;</span><br><span class="line">HttpWebResponse response = <span class="literal">null</span>;</span><br><span class="line"><span class="keyword">try</span></span><br><span class="line">&#123;</span><br><span class="line">    request = (HttpWebRequest)WebRequest.Create(NextRequestUrl);</span><br><span class="line">    request.Credentials = CredentialCache.DefaultCredentials;</span><br><span class="line">    request.Method = <span class="string">&quot;GET&quot;</span>;</span><br><span class="line">    request.KeepAlive = <span class="literal">true</span>;</span><br><span class="line">    request.Headers.Add(<span class="string">&quot;Cookie:&quot;</span> + CookiesString);</span><br><span class="line">    request.CookieContainer = CookieContainer;</span><br><span class="line">    request.AllowAutoRedirect = <span class="literal">false</span>;</span><br><span class="line">    response = (HttpWebResponse)request.GetResponse();</span><br><span class="line"></span><br><span class="line">    <span class="comment">//设置cookie  </span></span><br><span class="line">    CookiesString = request.CookieContainer.GetCookieHeader(request.RequestUri);</span><br><span class="line">    <span class="comment">//取再次跳转链接  </span></span><br><span class="line">    StreamReader sr = <span class="keyword">new</span> StreamReader(response.GetResponseStream(), Encoding.GetEncoding(<span class="string">&quot;gb2312&quot;</span>));</span><br><span class="line">    <span class="built_in">string</span> ss = sr.ReadToEnd();</span><br><span class="line">    sr.Close();</span><br><span class="line">    request.Abort();</span><br><span class="line">    response.Close();</span><br><span class="line"></span><br><span class="line">    <span class="comment">//依据登陆成功后返回的Page信息，求出下次请求的url</span></span><br><span class="line">    <span class="comment">//每个网站登陆后加载的Url和顺序不尽相同，以下两步需根据实际情况做特殊处理，从而得到下次请求的URL</span></span><br><span class="line">    <span class="comment">//string[] substr = ss.Split(new char[] &#123; &#x27;&quot;&#x27; &#125;);</span></span><br><span class="line">    <span class="comment">//NextRequestUrl = substr[1];</span></span><br><span class="line">    <span class="comment">//NextRequestUrl = &quot;http://zcgl.wzu.edu.cn/plat/&quot; + substr[1];</span></span><br><span class="line">    ResultHtml = ss;</span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">catch</span> (WebException ex)</span><br><span class="line">&#123;</span><br><span class="line">    MessageBox.Show(<span class="built_in">string</span>.Format(<span class="string">&quot;获取页面HTML信息出错，详细信息：&#123;0&#125;&quot;</span>, ex.Message));</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<h2 id="3-正則匹配"><a href="#3-正則匹配" class="headerlink" title="3. 正則匹配"></a>3. 正則匹配</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">public</span> <span class="keyword">static</span> Instrument <span class="title">GetInstrumentInfo</span>(<span class="params">String InstrumentNum</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    Match m = Regex.Match(str, pattern);</span><br><span class="line"></span><br><span class="line">    <span class="keyword">if</span> (m.Success)</span><br><span class="line">    &#123;</span><br><span class="line">        Instrument instrument = <span class="keyword">new</span> Instrument();</span><br><span class="line">        instrument.Number = InstrumentNum;</span><br><span class="line">        instrument.Unit = m.Groups[<span class="number">1</span>].ToString();</span><br><span class="line">        instrument.Univalence = m.Groups[<span class="number">2</span>].ToString();</span><br><span class="line">        instrument.Name = m.Groups[<span class="number">3</span>].ToString();</span><br><span class="line">        <span class="keyword">return</span> instrument;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">null</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<h2 id="4-用zxing库生成二维码"><a href="#4-用zxing库生成二维码" class="headerlink" title="4. 用zxing库生成二维码"></a>4. 用zxing库生成二维码</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment">//C#代码</span></span><br><span class="line"><span class="keyword">using</span> com.google.zxing;</span><br><span class="line"><span class="keyword">using</span> ByteMatrix = com.google.zxing.common.ByteMatrix;</span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> 生成二维码</span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;/summary&gt;</span></span></span><br><span class="line"><span class="function"><span class="keyword">public</span> <span class="keyword">void</span> <span class="title">CreateQRCode</span>()</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">//构造二维码内容</span></span><br><span class="line">    <span class="built_in">string</span> content =</span><br><span class="line">        Num_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">0</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Name_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">1</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Person_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">2</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Place_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">3</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Type_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">4</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Univalence_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">5</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Date_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">6</span>].Text;</span><br><span class="line"></span><br><span class="line">    ByteMatrix byteMatrix = <span class="keyword">new</span> MultiFormatWriter().encode(content, BarcodeFormat.QR_CODE, <span class="number">200</span>, <span class="number">200</span>);</span><br><span class="line">    Bitmap bitmap = toBitmap(byteMatrix);</span><br><span class="line">    QRCode_pictureBox.Image = bitmap;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<h2 id="5-用zxing库生成条形码"><a href="#5-用zxing库生成条形码" class="headerlink" title="5. 用zxing库生成条形码"></a>5. 用zxing库生成条形码</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> 生成条形码</span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;/summary&gt;</span></span></span><br><span class="line"><span class="function"><span class="keyword">private</span> <span class="keyword">void</span> <span class="title">CreateBarCode</span>(<span class="params"><span class="built_in">string</span> content</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    Regex rg = <span class="keyword">new</span> Regex(<span class="string">@&quot;^\d&#123;8&#125;$&quot;</span>);</span><br><span class="line">    <span class="keyword">if</span>(rg.IsMatch(content))</span><br><span class="line">    &#123;</span><br><span class="line">        ByteMatrix byteMatrix = <span class="keyword">new</span> MultiFormatWriter().encode(content, BarcodeFormat.EAN_8, <span class="number">200</span>, <span class="number">30</span>);</span><br><span class="line">        Bitmap bitmap = toBitmap(byteMatrix);</span><br><span class="line">        BarCodeList.Add(bitmap);</span><br><span class="line">        QRCode_pictureBox.Image = bitmap;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">else</span></span><br><span class="line">    &#123;</span><br><span class="line">        MessageBox.Show(<span class="string">&quot;非数字，无法生成条形码&quot;</span>);</span><br><span class="line">    &#125;</span><br><span class="line">&#125; </span><br><span class="line"></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> 生成位图</span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;/summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;param name=&quot;byteMatrix&quot;&gt;</span><span class="doctag">&lt;/param&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;returns&gt;</span><span class="doctag">&lt;/returns&gt;</span></span></span><br><span class="line"><span class="function"><span class="keyword">private</span> Bitmap <span class="title">toBitmap</span>(<span class="params">ByteMatrix byteMatrix</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="built_in">int</span> width = byteMatrix.Width;</span><br><span class="line">    <span class="built_in">int</span> height = byteMatrix.Height;</span><br><span class="line">    Bitmap bitmap = <span class="keyword">new</span> Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);</span><br><span class="line">    <span class="keyword">for</span>(<span class="built_in">int</span> i=<span class="number">0</span>; i&lt; width; i++)</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="keyword">for</span>(<span class="built_in">int</span> j=<span class="number">0</span>; j &lt; height; j++)</span><br><span class="line">        &#123;</span><br><span class="line">            bitmap.SetPixel(i, j, byteMatrix.get_Renamed(i, j) != <span class="number">-1</span> ? ColorTranslator.FromHtml(<span class="string">&quot;#436EEE&quot;</span>) : ColorTranslator.FromHtml(<span class="string">&quot;#C7C7C7&quot;</span>));</span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">return</span> bitmap;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<h2 id="6-listView顯示信息"><a href="#6-listView顯示信息" class="headerlink" title="6. listView顯示信息"></a>6. listView顯示信息</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment">//向listView中添加内容</span></span><br><span class="line">ListViewItem lvi = <span class="keyword">new</span> ListViewItem(str0);</span><br><span class="line">lvi.SubItems.Add(str1);</span><br><span class="line">Info_listView.Items.Add(lvi);</span><br><span class="line"></span><br><span class="line"><span class="comment">//读取listView列标题内容</span></span><br><span class="line"><span class="built_in">string</span> str = columnHeader.Text;</span><br><span class="line"></span><br><span class="line"><span class="comment">//读取listView中的index1行，index2+1列的内容</span></span><br><span class="line"><span class="built_in">string</span> str = Info_listView.Items[index1].SubItems[index2].Text;</span><br></pre></td></tr></table></figure>
-
-
-<h2 id="7-listView刪除"><a href="#7-listView刪除" class="headerlink" title="7. listView刪除"></a>7. listView刪除</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment">//删除一条记录</span></span><br><span class="line"><span class="keyword">if</span> (Info_listView.Items.Count &gt; <span class="number">0</span>)</span><br><span class="line">&#123;</span><br><span class="line">    Info_listView.Items.Remove(Info_listView.FocusedItem);</span><br><span class="line">&#125;</span><br><span class="line"><span class="comment">//删除多条记录</span></span><br><span class="line"><span class="keyword">if</span> (Info_listView.Items.Count &gt; <span class="number">0</span>)</span><br><span class="line">&#123;</span><br><span class="line">    Info_listView.MultiSelect = <span class="literal">true</span>;</span><br><span class="line">    <span class="keyword">foreach</span> (ListViewItem item <span class="keyword">in</span> Info_listView.Items)</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="keyword">if</span> (item.Selected)</span><br><span class="line">            item.Remove();</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br><span class="line"><span class="comment">//清空</span></span><br><span class="line"><span class="keyword">if</span> (Info_listView.Items.Count &gt; <span class="number">0</span>)</span><br><span class="line">&#123;</span><br><span class="line">    Info_listView.Items.Clear();</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-
-<h2 id="8-listView显示圖片"><a href="#8-listView显示圖片" class="headerlink" title="8. listView显示圖片"></a>8. listView显示圖片</h2><blockquote>
-<p>listView有5种视图:LargeIcon, SmallIcon, List, Details, Tile</p>
-</blockquote>
-<figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment">//listView显示图片,视图为LargeIcon</span></span><br><span class="line"><span class="function"><span class="keyword">private</span> <span class="keyword">void</span> <span class="title">showCode</span>()</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">if</span> (QRCodeList.Count &gt; <span class="number">0</span>)</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="comment">//QRCode_listView属性设置</span></span><br><span class="line">        QRCode_listView.View = View.LargeIcon;</span><br><span class="line">        QRCode_listView.LargeImageList = QRCode_imageList;</span><br><span class="line">        QRCode_listView.BeginUpdate();</span><br><span class="line"></span><br><span class="line">        QRCode_listView.LargeImageList.ImageSize = <span class="keyword">new</span> System.Drawing.Size(<span class="number">200</span>, <span class="number">200</span>);</span><br><span class="line"></span><br><span class="line">        <span class="keyword">for</span> (<span class="built_in">int</span> i = <span class="number">0</span>; i &lt; QRCodeList.Count; i++)</span><br><span class="line">        &#123;</span><br><span class="line">            QRCode_imageList.Images.Add(QRCodeList[i]);</span><br><span class="line">            ListViewItem lvi = <span class="keyword">new</span> ListViewItem(Info_listView.Items[i].SubItems[<span class="number">0</span>].Text);</span><br><span class="line">            QRCode_listView.Items.Add(lvi);</span><br><span class="line">            QRCode_listView.Items[i].ImageIndex = QRCode_imageList.Images.Count - <span class="number">1</span> ;</span><br><span class="line">        &#125;</span><br><span class="line"></span><br><span class="line">        QRCode_listView.EndUpdate();</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<h2 id="9-保存图片"><a href="#9-保存图片" class="headerlink" title="9. 保存图片"></a>9. 保存图片</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line">FolderBrowserDialog folderDlg = <span class="keyword">new</span> FolderBrowserDialog();</span><br><span class="line">folderDlg.Description = <span class="string">&quot;请选择文件夹&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (folderDlg.ShowDialog() == DialogResult.OK)</span><br><span class="line">&#123;</span><br><span class="line">    <span class="built_in">string</span> path = folderDlg.SelectedPath;</span><br><span class="line">    <span class="keyword">for</span> (<span class="built_in">int</span> i = <span class="number">0</span>; i &lt; QRCodeList.Count; i++)</span><br><span class="line">    &#123;</span><br><span class="line">        QRCodeList[i].Save(path + <span class="string">@&quot;\&quot;</span> + Info_listView.Items[i].SubItems[<span class="number">0</span>].Text + <span class="string">&quot;.bmp&quot;</span>, System.Drawing.Imaging.ImageFormat.Bmp);</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<h2 id="10-VS2013工程資源文件的保存和使用"><a href="#10-VS2013工程資源文件的保存和使用" class="headerlink" title="10. VS2013工程資源文件的保存和使用"></a>10. VS2013工程資源文件的保存和使用</h2><p><a href="http://blog.csdn.net/mengdong_zy/article/details/8971154">C#将图片保存到资源文件并调用</a></p>
-<h2 id="11-網絡請求重定向"><a href="#11-網絡請求重定向" class="headerlink" title="11. 網絡請求重定向"></a>11. 網絡請求重定向</h2><p>在通过get和post获取网络数据时，如果遇到重定向的网址，一定要把HttpWebRequest的重定向参数值设为true,并重新获取当前页面的Cookie</p>
-<figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line">request.AllowAutoRedirect = <span class="literal">true</span>;</span><br><span class="line">response = (HttpWebResponse)request.GetResponse();</span><br><span class="line"><span class="comment">//获取cookie  </span></span><br><span class="line">CookiesString = request.CookieContainer.GetCookieHeader(request.RequestUri);</span><br></pre></td></tr></table></figure>
-
-<h2 id="12-ListView添加checkBox問題"><a href="#12-ListView添加checkBox問題" class="headerlink" title="12. ListView添加checkBox問題"></a>12. ListView添加checkBox問題</h2><p>取消某一个已选中的项，會取消所有已选中的项，在网上找的参考代码在ItemChecked方法中多了一句代码：</p>
-<figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line">e.Item.Selected = e.Item.Checked;</span><br></pre></td></tr></table></figure>
-<p>將这句代码的意思应该是把checked的复选框也设制为selected的，注釋該劇代碼就解決了。</p>
-<h2 id="13-设置窗体不能拉大或拖小"><a href="#13-设置窗体不能拉大或拖小" class="headerlink" title="13. 设置窗体不能拉大或拖小"></a>13. 设置窗体不能拉大或拖小</h2><p>將FormBorderStyle設爲为Fix即可，如Fix3D;</p>
-<h2 id="14-Base64编码解码"><a href="#14-Base64编码解码" class="headerlink" title="14. Base64编码解码"></a>14. Base64编码解码</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> 編碼</span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;/summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;param name=&quot;data&quot;&gt;</span>需要編碼的数据<span class="doctag">&lt;/param&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;returns&gt;</span><span class="doctag">&lt;/returns&gt;</span></span></span><br><span class="line"><span class="function"><span class="keyword">public</span> <span class="keyword">static</span> <span class="built_in">string</span> <span class="title">Encode</span>(<span class="params"><span class="built_in">string</span> data</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    System.Text.Encoding encode = System.Text.Encoding.UTF8;</span><br><span class="line">    <span class="built_in">byte</span>[] bytedata = encode.GetBytes(data);</span><br><span class="line">    <span class="built_in">string</span> result = Convert.ToBase64String(bytedata, <span class="number">0</span>, bytedata.Length);</span><br><span class="line">    <span class="keyword">return</span> result;</span><br><span class="line">&#125;</span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> 解碼</span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;/summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;param name=&quot;data&quot;&gt;</span>需要解碼的数据<span class="doctag">&lt;/param&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;returns&gt;</span><span class="doctag">&lt;/returns&gt;</span></span></span><br><span class="line"><span class="function"><span class="keyword">public</span> <span class="keyword">static</span> <span class="built_in">string</span> <span class="title">Decode</span>(<span class="params"><span class="built_in">string</span> data</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="built_in">byte</span>[] bpath = Convert.FromBase64String(data);</span><br><span class="line">    <span class="built_in">string</span> result = System.Text.ASCIIEncoding.UTF8.GetString(bpath);</span><br><span class="line">    <span class="keyword">return</span> result;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<p>拓展：<a href="http://www.cnblogs.com/chengxiaohui/articles/3951129.html">从原理上搞定编码– Base64编码</a></p>
-]]></content>
-      <categories>
-        <category>desktop development</category>
-      </categories>
-      <tags>
-        <tag>C#</tag>
-        <tag>模拟登录</tag>
-        <tag>ListView</tag>
-        <tag>正則匹配</tag>
-        <tag>ZXing</tag>
       </tags>
   </entry>
   <entry>
@@ -1933,78 +1872,63 @@
       </tags>
   </entry>
   <entry>
-    <title>Fexo</title>
-    <url>/2016/10/22/Fexo/</url>
-    <content><![CDATA[<h2 id="简介"><a href="#简介" class="headerlink" title="简介"></a>简介</h2><p>Fexo是Hexo的一款极简主题之一</p>
-<h2 id="自定义Fexo"><a href="#自定义Fexo" class="headerlink" title="自定义Fexo"></a>自定义Fexo</h2><h3 id="添加评论数量显示"><a href="#添加评论数量显示" class="headerlink" title="添加评论数量显示"></a>添加评论数量显示</h3><h4 id="添加显示的代码段"><a href="#添加显示的代码段" class="headerlink" title="添加显示的代码段"></a>添加显示的代码段</h4><p>首先,确认你的评论系统用的是多说,如果不是,那就不用继续往下看了</p>
-<p>在fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中添加如下代码：</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.duoshuo_shortname)&#123; %&gt;</span><br><span class="line">&lt;i class=&quot;icon-comment&quot;&gt;&lt;/i&gt; </span><br><span class="line">&lt;span class=&quot;ds-thread-count&quot; data-thread-key=&quot;&lt;%= url %&gt;&quot;&gt;&lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt;条评论</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
+    <title>C#使用</title>
+    <url>/2016/10/15/C-%E4%BD%BF%E7%94%A8/</url>
+    <content><![CDATA[<h2 id="1-模拟登陆"><a href="#1-模拟登陆" class="headerlink" title="1. 模拟登陆"></a>1. 模拟登陆</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line">HttpWebRequest request = <span class="literal">null</span>;  <span class="comment">//提供 WebRequest 类的 HTTP 特定的实现。</span></span><br><span class="line">HttpWebResponse response = <span class="literal">null</span>;    <span class="comment">//提供 WebResponse 类的 HTTP 特定的实现</span></span><br><span class="line"><span class="keyword">try</span> </span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">//提交的信息，包括用户名和密码等信息</span></span><br><span class="line">    <span class="built_in">string</span> postdata = <span class="string">&quot;uid=&quot;</span> + account + <span class="string">&quot;&amp;pwd=&quot;</span> + password;</span><br><span class="line">    <span class="comment">//抽象类的静态方法可直接调用,初始化新的WebRequest实例化web访问类</span></span><br><span class="line">    request = (HttpWebRequest)WebRequest.Create(loginUrl);</span><br><span class="line">    <span class="comment">//request.Credentials:获取或设置请求的身份验证信息;</span></span><br><span class="line">    <span class="comment">//CredentialCache.DefaultCredentials:获取应用程序的系统凭据,</span></span><br><span class="line">    <span class="comment">//对于 ASP.NET应用程序，默认凭据是已登录的用户或正被模拟的用户的用户凭据。</span></span><br><span class="line">    request.Credentials = CredentialCache.DefaultCredentials;</span><br><span class="line">    request.Method = <span class="string">&quot;POST&quot;</span>;<span class="comment">//数据提交方式为POST</span></span><br><span class="line"></span><br><span class="line">    <span class="comment">//request.ContentType:获取或设置传入请求的 MIME 内容类型。</span></span><br><span class="line">    request.ContentType = <span class="string">&quot;application/x-www-form-urlencoded&quot;</span>;    <span class="comment">//模拟头 </span></span><br><span class="line">    <span class="comment">//request.AllowAutoRedirect：获取或设置一个值，该值指示请求是否应跟随重定向响应；</span></span><br><span class="line">    <span class="comment">//如果请求应自动跟随 Internet 资源的重定向响应，则为 true，否则为 false。默认值为 true。</span></span><br><span class="line">    request.AllowAutoRedirect = <span class="literal">false</span>;   <span class="comment">// 不用需自动跳转</span></span><br><span class="line"></span><br><span class="line">    <span class="comment">//必须设置CookieContainer存储请求返回的Cookies</span></span><br><span class="line">    <span class="keyword">if</span> (CookieContainer != <span class="literal">null</span>)</span><br><span class="line">    &#123;</span><br><span class="line">        request.CookieContainer = CookieContainer;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">else</span></span><br><span class="line">    &#123;</span><br><span class="line">        request.CookieContainer = <span class="keyword">new</span> CookieContainer();</span><br><span class="line">        CookieContainer = request.CookieContainer;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="comment">//保持TCP连接</span></span><br><span class="line">    request.KeepAlive = <span class="literal">true</span>;</span><br><span class="line">    <span class="comment">//提交请求  </span></span><br><span class="line">    <span class="built_in">byte</span>[] postdatabytes = Encoding.UTF8.GetBytes(postdata); <span class="comment">//对指定字符集进行编码</span></span><br><span class="line">    request.ContentLength = postdatabytes.Length;</span><br><span class="line">    Stream stream;</span><br><span class="line">    stream = request.GetRequestStream();  <span class="comment">//返回一个数据流为HttpWebRequest发送数据</span></span><br><span class="line">    <span class="comment">//设置POST 数据，向当前流中写入postdatabytes字节序列，其中0为postdatabytes从0开始的字节偏移量</span></span><br><span class="line">    <span class="comment">//postdatabytes.Length要写入当前流的字节数。</span></span><br><span class="line">    stream.Write(postdatabytes, <span class="number">0</span>, postdatabytes.Length); </span><br><span class="line">    stream.Close();</span><br><span class="line"></span><br><span class="line">    <span class="comment">//接收响应</span></span><br><span class="line">    response = (HttpWebResponse)request.GetResponse(); <span class="comment">//返回对 Internet 请求的响应。</span></span><br><span class="line">    <span class="comment">//获取包含与特定 URI（request.RequestUri） 关联的 Cookie 实例的 CookieCollection。</span></span><br><span class="line">    response.Cookies = request.CookieContainer.GetCookies(request.RequestUri);</span><br><span class="line">    CookieCollection cook = response.Cookies;</span><br><span class="line">    <span class="comment">//返回一个 HTTP Cookie 标头，其中包含表示由分号分隔的与特定 URI 关联的Cookie 实例的字符串。</span></span><br><span class="line">    <span class="built_in">string</span> strcookieheader = request.CookieContainer.GetCookieHeader(request.RequestUri);</span><br><span class="line">    CookiesString = strcookieheader;</span><br><span class="line">    <span class="comment">//取下一次GET跳转地址  </span></span><br><span class="line">    <span class="comment">//实现一个 TextReader，使其以gb2312编码从字节流中读取字符。</span></span><br><span class="line">    StreamReader sr = <span class="keyword">new</span> StreamReader(response.GetResponseStream(), Encoding.GetEncoding(<span class="string">&quot;gb2312&quot;</span>));</span><br><span class="line">    <span class="built_in">string</span> content = sr.ReadToEnd(); <span class="comment">//读取来自流的当前位置到结尾的所有字符。</span></span><br><span class="line">    sr.Close(); <span class="comment">//关闭 StreamReader 对象和基础流，并释放与读取器关联的所有系统资源</span></span><br><span class="line">    request.Abort();    <span class="comment">//取消对 Internet 资源的请求。</span></span><br><span class="line">    response.Close();   <span class="comment">//Close 方法关闭响应流，并通过其他请求将释放与重复使用的资源的连接。</span></span><br><span class="line">    <span class="comment">//依据登陆成功后返回的Page信息，求出下次请求的url</span></span><br><span class="line">    <span class="comment">//每个网站登陆后加载的Url和顺序不尽相同，以下两步需根据实际情况做特殊处理，从而得到下次请求的URL</span></span><br><span class="line">    <span class="built_in">string</span>[] substr = content.Split(<span class="keyword">new</span> <span class="built_in">char</span>[] &#123; <span class="string">&#x27;&quot;&#x27;</span> &#125;);</span><br><span class="line">    NextRequestUrl = <span class="string">&quot;http://zcgl.wzu.edu.cn/plat/&quot;</span> + substr[<span class="number">1</span>];   </span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">catch</span> (WebException ex)</span><br><span class="line">&#123;</span><br><span class="line">    MessageBox.Show(<span class="built_in">string</span>.Format(<span class="string">&quot;登陆时出错，详细信息：&#123;0&#125;&quot;</span>, ex.Message));</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
 
-<p>尤其注意data-thread-key的设置,它和你之前配置多说的时候是一致的,每篇文章有一个独一无二的key。</p>
-<p>Fexo已经集成了多说，fexo&#x2F;layout&#x2F;_partial&#x2F;component&#x2F;duoshuo.ejs文件中，我们可以看到</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">data-thread-key=&quot;&lt;%= url %&gt;&quot;</span><br></pre></td></tr></table></figure>
-
-<p>注：</p>
+<p>补充：</p>
 <ul>
-<li><p>不是fexo&#x2F;layout&#x2F;_partial&#x2F;duoshuo.ejs文件</p>
+<li>CookieContainer: 装载返回的cookies的容器</li>
+<li>form的enctype属性为编码方式，分两种：  <ol>
+<li><p>application&#x2F;x-www-form-urlencoded，默认值。action为get时，把form数据转换成一个字串（name1&#x3D;value1&amp;name2&#x3D;value2…），append到url后面，用?分割；当action为post时，浏览器把form数据封装到http body中，然后发送到server。  </p>
 </li>
-<li><p>使用<code>class=&quot;fa fa-spinner fa-spin&quot;</code>图标(没加载出来前就显示个菊花转转转)，需要引入引入font-awesome字体，在fexo&#x2F;layout&#x2F;_partial&#x2F;head.esj中head标签中添加如下引用</p>
+<li><p>multipart&#x2F;form-data，type&#x3D;file时使用，浏览器会把整个表单以控件为单位分割，并为每个部分加上Content-Disposition(form-data或者file),Content-Type(默认为text&#x2F;plain),name(控件name)等信息，并加上分割符(boundary)。</p>
+</li>
+</ol>
 </li>
 </ul>
-<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">link</span> <span class="attr">rel</span>=<span class="string">&quot;stylesheet&quot;</span> <span class="attr">href</span>=<span class="string">&quot;//cdn.bootcss.com/font-awesome/4.3.0/css/font-awesome.min.css&quot;</span>&gt;</span></span><br></pre></td></tr></table></figure>
-<h4 id="多说自定义文本设置"><a href="#多说自定义文本设置" class="headerlink" title="多说自定义文本设置"></a>多说自定义文本设置</h4><p>主要设置三个参数：暂无评论，1条评论，{num}条评论</p>
-<p>设置结果如下所示：</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E5%A4%9A%E8%AF%B4%E8%87%AA%E5%AE%9A%E4%B9%89%E6%96%87%E6%9C%AC.png" alt="多说自定义文本设置">
-</p>
+<h2 id="2-获取指定页面的内容"><a href="#2-获取指定页面的内容" class="headerlink" title="2. 获取指定页面的内容"></a>2. 获取指定页面的内容</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line">HttpWebRequest request = <span class="literal">null</span>;</span><br><span class="line">HttpWebResponse response = <span class="literal">null</span>;</span><br><span class="line"><span class="keyword">try</span></span><br><span class="line">&#123;</span><br><span class="line">    request = (HttpWebRequest)WebRequest.Create(NextRequestUrl);</span><br><span class="line">    request.Credentials = CredentialCache.DefaultCredentials;</span><br><span class="line">    request.Method = <span class="string">&quot;GET&quot;</span>;</span><br><span class="line">    request.KeepAlive = <span class="literal">true</span>;</span><br><span class="line">    request.Headers.Add(<span class="string">&quot;Cookie:&quot;</span> + CookiesString);</span><br><span class="line">    request.CookieContainer = CookieContainer;</span><br><span class="line">    request.AllowAutoRedirect = <span class="literal">false</span>;</span><br><span class="line">    response = (HttpWebResponse)request.GetResponse();</span><br><span class="line"></span><br><span class="line">    <span class="comment">//设置cookie  </span></span><br><span class="line">    CookiesString = request.CookieContainer.GetCookieHeader(request.RequestUri);</span><br><span class="line">    <span class="comment">//取再次跳转链接  </span></span><br><span class="line">    StreamReader sr = <span class="keyword">new</span> StreamReader(response.GetResponseStream(), Encoding.GetEncoding(<span class="string">&quot;gb2312&quot;</span>));</span><br><span class="line">    <span class="built_in">string</span> ss = sr.ReadToEnd();</span><br><span class="line">    sr.Close();</span><br><span class="line">    request.Abort();</span><br><span class="line">    response.Close();</span><br><span class="line"></span><br><span class="line">    <span class="comment">//依据登陆成功后返回的Page信息，求出下次请求的url</span></span><br><span class="line">    <span class="comment">//每个网站登陆后加载的Url和顺序不尽相同，以下两步需根据实际情况做特殊处理，从而得到下次请求的URL</span></span><br><span class="line">    <span class="comment">//string[] substr = ss.Split(new char[] &#123; &#x27;&quot;&#x27; &#125;);</span></span><br><span class="line">    <span class="comment">//NextRequestUrl = substr[1];</span></span><br><span class="line">    <span class="comment">//NextRequestUrl = &quot;http://zcgl.wzu.edu.cn/plat/&quot; + substr[1];</span></span><br><span class="line">    ResultHtml = ss;</span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">catch</span> (WebException ex)</span><br><span class="line">&#123;</span><br><span class="line">    MessageBox.Show(<span class="built_in">string</span>.Format(<span class="string">&quot;获取页面HTML信息出错，详细信息：&#123;0&#125;&quot;</span>, ex.Message));</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
 
-<h4 id="查看运行结果"><a href="#查看运行结果" class="headerlink" title="查看运行结果"></a>查看运行结果</h4><p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E8%BF%90%E8%A1%8C%E7%BB%93%E6%9E%9C01.png" alt="fexo主题添加评论数运行结果01">
-</p>
+<h2 id="3-正則匹配"><a href="#3-正則匹配" class="headerlink" title="3. 正則匹配"></a>3. 正則匹配</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">public</span> <span class="keyword">static</span> Instrument <span class="title">GetInstrumentInfo</span>(<span class="params">String InstrumentNum</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    Match m = Regex.Match(str, pattern);</span><br><span class="line"></span><br><span class="line">    <span class="keyword">if</span> (m.Success)</span><br><span class="line">    &#123;</span><br><span class="line">        Instrument instrument = <span class="keyword">new</span> Instrument();</span><br><span class="line">        instrument.Number = InstrumentNum;</span><br><span class="line">        instrument.Unit = m.Groups[<span class="number">1</span>].ToString();</span><br><span class="line">        instrument.Univalence = m.Groups[<span class="number">2</span>].ToString();</span><br><span class="line">        instrument.Name = m.Groups[<span class="number">3</span>].ToString();</span><br><span class="line">        <span class="keyword">return</span> instrument;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">null</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
 
-<p>发现无法显示访问数，没有达到预期的效果，顿时要崩溃了</p>
-<h4 id="一线生机"><a href="#一线生机" class="headerlink" title="一线生机"></a>一线生机</h4><p>查看多说官方文档，有如下发现：</p>
-<blockquote>
-<p>data-thread-key中:和,即冒号和逗号有特别的用途，请不要使用url或其他有这两个符号的内容作为data-thread-key。</p>
+<h2 id="4-用zxing库生成二维码"><a href="#4-用zxing库生成二维码" class="headerlink" title="4. 用zxing库生成二维码"></a>4. 用zxing库生成二维码</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment">//C#代码</span></span><br><span class="line"><span class="keyword">using</span> com.google.zxing;</span><br><span class="line"><span class="keyword">using</span> ByteMatrix = com.google.zxing.common.ByteMatrix;</span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> 生成二维码</span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;/summary&gt;</span></span></span><br><span class="line"><span class="function"><span class="keyword">public</span> <span class="keyword">void</span> <span class="title">CreateQRCode</span>()</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">//构造二维码内容</span></span><br><span class="line">    <span class="built_in">string</span> content =</span><br><span class="line">        Num_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">0</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Name_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">1</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Person_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">2</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Place_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">3</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Type_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">4</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Univalence_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">5</span>].Text + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">        Date_columnHeader.Text + <span class="string">&quot;：&quot;</span> + Info_listView.Items[<span class="number">1</span>].SubItems[<span class="number">6</span>].Text;</span><br><span class="line"></span><br><span class="line">    ByteMatrix byteMatrix = <span class="keyword">new</span> MultiFormatWriter().encode(content, BarcodeFormat.QR_CODE, <span class="number">200</span>, <span class="number">200</span>);</span><br><span class="line">    Bitmap bitmap = toBitmap(byteMatrix);</span><br><span class="line">    QRCode_pictureBox.Image = bitmap;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h2 id="5-用zxing库生成条形码"><a href="#5-用zxing库生成条形码" class="headerlink" title="5. 用zxing库生成条形码"></a>5. 用zxing库生成条形码</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> 生成条形码</span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;/summary&gt;</span></span></span><br><span class="line"><span class="function"><span class="keyword">private</span> <span class="keyword">void</span> <span class="title">CreateBarCode</span>(<span class="params"><span class="built_in">string</span> content</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    Regex rg = <span class="keyword">new</span> Regex(<span class="string">@&quot;^\d&#123;8&#125;$&quot;</span>);</span><br><span class="line">    <span class="keyword">if</span>(rg.IsMatch(content))</span><br><span class="line">    &#123;</span><br><span class="line">        ByteMatrix byteMatrix = <span class="keyword">new</span> MultiFormatWriter().encode(content, BarcodeFormat.EAN_8, <span class="number">200</span>, <span class="number">30</span>);</span><br><span class="line">        Bitmap bitmap = toBitmap(byteMatrix);</span><br><span class="line">        BarCodeList.Add(bitmap);</span><br><span class="line">        QRCode_pictureBox.Image = bitmap;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">else</span></span><br><span class="line">    &#123;</span><br><span class="line">        MessageBox.Show(<span class="string">&quot;非数字，无法生成条形码&quot;</span>);</span><br><span class="line">    &#125;</span><br><span class="line">&#125; </span><br><span class="line"></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> 生成位图</span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;/summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;param name=&quot;byteMatrix&quot;&gt;</span><span class="doctag">&lt;/param&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;returns&gt;</span><span class="doctag">&lt;/returns&gt;</span></span></span><br><span class="line"><span class="function"><span class="keyword">private</span> Bitmap <span class="title">toBitmap</span>(<span class="params">ByteMatrix byteMatrix</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="built_in">int</span> width = byteMatrix.Width;</span><br><span class="line">    <span class="built_in">int</span> height = byteMatrix.Height;</span><br><span class="line">    Bitmap bitmap = <span class="keyword">new</span> Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);</span><br><span class="line">    <span class="keyword">for</span>(<span class="built_in">int</span> i=<span class="number">0</span>; i&lt; width; i++)</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="keyword">for</span>(<span class="built_in">int</span> j=<span class="number">0</span>; j &lt; height; j++)</span><br><span class="line">        &#123;</span><br><span class="line">            bitmap.SetPixel(i, j, byteMatrix.get_Renamed(i, j) != <span class="number">-1</span> ? ColorTranslator.FromHtml(<span class="string">&quot;#436EEE&quot;</span>) : ColorTranslator.FromHtml(<span class="string">&quot;#C7C7C7&quot;</span>));</span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">return</span> bitmap;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h2 id="6-listView顯示信息"><a href="#6-listView顯示信息" class="headerlink" title="6. listView顯示信息"></a>6. listView顯示信息</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment">//向listView中添加内容</span></span><br><span class="line">ListViewItem lvi = <span class="keyword">new</span> ListViewItem(str0);</span><br><span class="line">lvi.SubItems.Add(str1);</span><br><span class="line">Info_listView.Items.Add(lvi);</span><br><span class="line"></span><br><span class="line"><span class="comment">//读取listView列标题内容</span></span><br><span class="line"><span class="built_in">string</span> str = columnHeader.Text;</span><br><span class="line"></span><br><span class="line"><span class="comment">//读取listView中的index1行，index2+1列的内容</span></span><br><span class="line"><span class="built_in">string</span> str = Info_listView.Items[index1].SubItems[index2].Text;</span><br></pre></td></tr></table></figure>
+
+
+<h2 id="7-listView刪除"><a href="#7-listView刪除" class="headerlink" title="7. listView刪除"></a>7. listView刪除</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment">//删除一条记录</span></span><br><span class="line"><span class="keyword">if</span> (Info_listView.Items.Count &gt; <span class="number">0</span>)</span><br><span class="line">&#123;</span><br><span class="line">    Info_listView.Items.Remove(Info_listView.FocusedItem);</span><br><span class="line">&#125;</span><br><span class="line"><span class="comment">//删除多条记录</span></span><br><span class="line"><span class="keyword">if</span> (Info_listView.Items.Count &gt; <span class="number">0</span>)</span><br><span class="line">&#123;</span><br><span class="line">    Info_listView.MultiSelect = <span class="literal">true</span>;</span><br><span class="line">    <span class="keyword">foreach</span> (ListViewItem item <span class="keyword">in</span> Info_listView.Items)</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="keyword">if</span> (item.Selected)</span><br><span class="line">            item.Remove();</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br><span class="line"><span class="comment">//清空</span></span><br><span class="line"><span class="keyword">if</span> (Info_listView.Items.Count &gt; <span class="number">0</span>)</span><br><span class="line">&#123;</span><br><span class="line">    Info_listView.Items.Clear();</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+
+<h2 id="8-listView显示圖片"><a href="#8-listView显示圖片" class="headerlink" title="8. listView显示圖片"></a>8. listView显示圖片</h2><blockquote>
+<p>listView有5种视图:LargeIcon, SmallIcon, List, Details, Tile</p>
 </blockquote>
-<p><a href="http://dev.duoshuo.com/docs/5003ecd94cab3e7250000008">评论框调用代码参数说明</a></p>
-<p>Fexo主题默认的多说data-thread-key是url,包含”:”,这是Fexo主题的一大不足</p>
-<h4 id="重拾信心"><a href="#重拾信心" class="headerlink" title="重拾信心"></a>重拾信心</h4><p>将fexo&#x2F;layout&#x2F;_partial&#x2F;component&#x2F;duoshuo.ejs文件中data-thread-key改为如下：</p>
-<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="comment">&lt;!-- 多说评论框 start --&gt;</span></span><br><span class="line"><span class="tag">&lt;<span class="name">div</span> <span class="attr">class</span>=<span class="string">&quot;ds-thread&quot;</span> <span class="attr">data-thread-key</span>=<span class="string">&quot;&lt;%= page.layout %&gt;-&lt;%= page.slug %&gt;&quot;</span> </span></span><br><span class="line"><span class="tag"><span class="attr">data-title</span>=<span class="string">&quot;&lt;%= page.title %&gt;&quot;</span> <span class="attr">data-url</span>=<span class="string">&quot;&lt;%= url %&gt;&quot;</span>&gt;</span><span class="tag">&lt;/<span class="name">div</span>&gt;</span></span><br><span class="line"><span class="comment">&lt;!-- 多说评论框 end --&gt;</span></span><br></pre></td></tr></table></figure>
+<figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment">//listView显示图片,视图为LargeIcon</span></span><br><span class="line"><span class="function"><span class="keyword">private</span> <span class="keyword">void</span> <span class="title">showCode</span>()</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">if</span> (QRCodeList.Count &gt; <span class="number">0</span>)</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="comment">//QRCode_listView属性设置</span></span><br><span class="line">        QRCode_listView.View = View.LargeIcon;</span><br><span class="line">        QRCode_listView.LargeImageList = QRCode_imageList;</span><br><span class="line">        QRCode_listView.BeginUpdate();</span><br><span class="line"></span><br><span class="line">        QRCode_listView.LargeImageList.ImageSize = <span class="keyword">new</span> System.Drawing.Size(<span class="number">200</span>, <span class="number">200</span>);</span><br><span class="line"></span><br><span class="line">        <span class="keyword">for</span> (<span class="built_in">int</span> i = <span class="number">0</span>; i &lt; QRCodeList.Count; i++)</span><br><span class="line">        &#123;</span><br><span class="line">            QRCode_imageList.Images.Add(QRCodeList[i]);</span><br><span class="line">            ListViewItem lvi = <span class="keyword">new</span> ListViewItem(Info_listView.Items[i].SubItems[<span class="number">0</span>].Text);</span><br><span class="line">            QRCode_listView.Items.Add(lvi);</span><br><span class="line">            QRCode_listView.Items[i].ImageIndex = QRCode_imageList.Images.Count - <span class="number">1</span> ;</span><br><span class="line">        &#125;</span><br><span class="line"></span><br><span class="line">        QRCode_listView.EndUpdate();</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
 
-<p>将fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中评论显示代码改为如下：</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.duoshuo_shortname)&#123; %&gt;</span><br><span class="line">	&lt;i class=&quot;icon-comment&quot;&gt;&lt;/i&gt; </span><br><span class="line">	&lt;span class=&quot;ds-thread-count&quot; data-thread-key=&quot;&lt;%= page.layout %&gt;-&lt;%= page.slug %&gt;&quot;&gt;</span><br><span class="line">	&lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt; 条评论</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
+<h2 id="9-保存图片"><a href="#9-保存图片" class="headerlink" title="9. 保存图片"></a>9. 保存图片</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line">FolderBrowserDialog folderDlg = <span class="keyword">new</span> FolderBrowserDialog();</span><br><span class="line">folderDlg.Description = <span class="string">&quot;请选择文件夹&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (folderDlg.ShowDialog() == DialogResult.OK)</span><br><span class="line">&#123;</span><br><span class="line">    <span class="built_in">string</span> path = folderDlg.SelectedPath;</span><br><span class="line">    <span class="keyword">for</span> (<span class="built_in">int</span> i = <span class="number">0</span>; i &lt; QRCodeList.Count; i++)</span><br><span class="line">    &#123;</span><br><span class="line">        QRCodeList[i].Save(path + <span class="string">@&quot;\&quot;</span> + Info_listView.Items[i].SubItems[<span class="number">0</span>].Text + <span class="string">&quot;.bmp&quot;</span>, System.Drawing.Imaging.ImageFormat.Bmp);</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
 
-<p>运行观察结果,成功！</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E8%BF%90%E8%A1%8C%E7%BB%93%E6%9E%9C02.png" alt="fexo主题添加评论数运行结果01">
-</p>
+<h2 id="10-VS2013工程資源文件的保存和使用"><a href="#10-VS2013工程資源文件的保存和使用" class="headerlink" title="10. VS2013工程資源文件的保存和使用"></a>10. VS2013工程資源文件的保存和使用</h2><p><a href="http://blog.csdn.net/mengdong_zy/article/details/8971154">C#将图片保存到资源文件并调用</a></p>
+<h2 id="11-網絡請求重定向"><a href="#11-網絡請求重定向" class="headerlink" title="11. 網絡請求重定向"></a>11. 網絡請求重定向</h2><p>在通过get和post获取网络数据时，如果遇到重定向的网址，一定要把HttpWebRequest的重定向参数值设为true,并重新获取当前页面的Cookie</p>
+<figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line">request.AllowAutoRedirect = <span class="literal">true</span>;</span><br><span class="line">response = (HttpWebResponse)request.GetResponse();</span><br><span class="line"><span class="comment">//获取cookie  </span></span><br><span class="line">CookiesString = request.CookieContainer.GetCookieHeader(request.RequestUri);</span><br></pre></td></tr></table></figure>
 
-<h3 id="添加访问量显示"><a href="#添加访问量显示" class="headerlink" title="添加访问量显示"></a>添加访问量显示</h3><p>关于访问量统计这事儿,静态博客不太好搞,我找到了这个<a href="http://ibruce.info/2015/04/04/busuanzi/">不蒜子</a>,这位非著名码农自己做的访问统计,哈哈,点个赞</p>
-<h4 id="安装脚本"><a href="#安装脚本" class="headerlink" title="安装脚本"></a>安装脚本</h4><p>在fexo&#x2F;layout&#x2F;_partial&#x2F;head.esj文件的head标签中引入不算子js文件</p>
-<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">script</span> <span class="attr">async</span> <span class="attr">src</span>=<span class="string">&quot;//dn-lbstatics.qbox.me/busuanzi/2.3/busuanzi.pure.mini.js&quot;</span>&gt;</span><span class="language-javascript"></span></span><br><span class="line"><span class="language-javascript"></span><span class="tag">&lt;/<span class="name">script</span>&gt;</span></span><br></pre></td></tr></table></figure>
+<h2 id="12-ListView添加checkBox問題"><a href="#12-ListView添加checkBox問題" class="headerlink" title="12. ListView添加checkBox問題"></a>12. ListView添加checkBox問題</h2><p>取消某一个已选中的项，會取消所有已选中的项，在网上找的参考代码在ItemChecked方法中多了一句代码：</p>
+<figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line">e.Item.Selected = e.Item.Checked;</span><br></pre></td></tr></table></figure>
+<p>將这句代码的意思应该是把checked的复选框也设制为selected的，注釋該劇代碼就解決了。</p>
+<h2 id="13-设置窗体不能拉大或拖小"><a href="#13-设置窗体不能拉大或拖小" class="headerlink" title="13. 设置窗体不能拉大或拖小"></a>13. 设置窗体不能拉大或拖小</h2><p>將FormBorderStyle設爲为Fix即可，如Fix3D;</p>
+<h2 id="14-Base64编码解码"><a href="#14-Base64编码解码" class="headerlink" title="14. Base64编码解码"></a>14. Base64编码解码</h2><figure class="highlight csharp"><table><tr><td class="code"><pre><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> 編碼</span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;/summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;param name=&quot;data&quot;&gt;</span>需要編碼的数据<span class="doctag">&lt;/param&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;returns&gt;</span><span class="doctag">&lt;/returns&gt;</span></span></span><br><span class="line"><span class="function"><span class="keyword">public</span> <span class="keyword">static</span> <span class="built_in">string</span> <span class="title">Encode</span>(<span class="params"><span class="built_in">string</span> data</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    System.Text.Encoding encode = System.Text.Encoding.UTF8;</span><br><span class="line">    <span class="built_in">byte</span>[] bytedata = encode.GetBytes(data);</span><br><span class="line">    <span class="built_in">string</span> result = Convert.ToBase64String(bytedata, <span class="number">0</span>, bytedata.Length);</span><br><span class="line">    <span class="keyword">return</span> result;</span><br><span class="line">&#125;</span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> 解碼</span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;/summary&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;param name=&quot;data&quot;&gt;</span>需要解碼的数据<span class="doctag">&lt;/param&gt;</span></span></span><br><span class="line"><span class="comment"><span class="doctag">///</span> <span class="doctag">&lt;returns&gt;</span><span class="doctag">&lt;/returns&gt;</span></span></span><br><span class="line"><span class="function"><span class="keyword">public</span> <span class="keyword">static</span> <span class="built_in">string</span> <span class="title">Decode</span>(<span class="params"><span class="built_in">string</span> data</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="built_in">byte</span>[] bpath = Convert.FromBase64String(data);</span><br><span class="line">    <span class="built_in">string</span> result = System.Text.ASCIIEncoding.UTF8.GetString(bpath);</span><br><span class="line">    <span class="keyword">return</span> result;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
 
-<h4 id="安装标签"><a href="#安装标签" class="headerlink" title="安装标签"></a>安装标签</h4><p>在fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中添加如下代码：</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.busuanzi)&#123; %&gt;</span><br><span class="line">&lt;i class=&quot;fa fa-eye&quot;&gt;&lt;/i&gt; </span><br><span class="line">&lt;span id=&quot;busuanzi_container_page_pv&quot;&gt;</span><br><span class="line">   &amp;nbsp热度 &lt;span id=&quot;busuanzi_value_page_pv&quot;&gt;</span><br><span class="line">   &lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt;℃</span><br><span class="line">&lt;/span&gt;</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
-<p>注：&amp;nbsp表示空格，是爲了增加”fa fa-eye” icon 與“熱度”的距離</p>
-<h4 id="配置"><a href="#配置" class="headerlink" title="配置"></a>配置</h4><p>hexo&#x2F;_config.yml添加如下设置：</p>
-<figure class="highlight yml"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 不算子 站点访问量及文章访问量统计</span></span><br><span class="line"><span class="attr">busuanzi:</span> <span class="literal">true</span></span><br></pre></td></tr></table></figure>
-
-<p>至此大功告成，运行结果如上图所示！</p>
-<h2 id="小技巧"><a href="#小技巧" class="headerlink" title="小技巧"></a>小技巧</h2><p>如上述的font-awesome字体库,若要查看网址链接的CSS有哪些class icon图标,可以通过开发者工具将CSS文件下载到本地，一般CSS样式是压缩过的，可以用sublime的HTML-CSS-JS Prettify插件，将css代码格式化(只需右击选择HTML&#x2F;CSS&#x2F;JS Prettify -&gt; Prettify Code即可)，再查找有哪些class icon。</p>
-<h2 id="参考链接"><a href="#参考链接" class="headerlink" title="参考链接"></a>参考链接</h2><ol>
-<li><a href="http://bblove.me/2015/05/30/hexo-setting-with-comments-and-visitors/">给hexo配置上评论和访问量</a></li>
-<li><a href="http://dev.duoshuo.com/docs/5003ecd94cab3e7250000008">多说官方文档：评论框调用代码参数说明</a></li>
-<li><a href="http://ibruce.info/2015/04/04/busuanzi/">不算子</a></li>
-<li><a href="https://bruceyu1994.github.io/2016/10/22/Fexo/">我的博客展示地址</a></li>
-</ol>
+<p>拓展：<a href="http://www.cnblogs.com/chengxiaohui/articles/3951129.html">从原理上搞定编码– Base64编码</a></p>
 ]]></content>
       <categories>
-        <category>tools</category>
+        <category>desktop development</category>
       </categories>
       <tags>
-        <tag>Fexo</tag>
-        <tag>Hexo</tag>
+        <tag>C#</tag>
+        <tag>模拟登录</tag>
+        <tag>ListView</tag>
+        <tag>正則匹配</tag>
+        <tag>ZXing</tag>
       </tags>
   </entry>
   <entry>
@@ -2150,6 +2074,81 @@
       </tags>
   </entry>
   <entry>
+    <title>Fexo</title>
+    <url>/2016/10/22/Fexo/</url>
+    <content><![CDATA[<h2 id="简介"><a href="#简介" class="headerlink" title="简介"></a>简介</h2><p>Fexo是Hexo的一款极简主题之一</p>
+<h2 id="自定义Fexo"><a href="#自定义Fexo" class="headerlink" title="自定义Fexo"></a>自定义Fexo</h2><h3 id="添加评论数量显示"><a href="#添加评论数量显示" class="headerlink" title="添加评论数量显示"></a>添加评论数量显示</h3><h4 id="添加显示的代码段"><a href="#添加显示的代码段" class="headerlink" title="添加显示的代码段"></a>添加显示的代码段</h4><p>首先,确认你的评论系统用的是多说,如果不是,那就不用继续往下看了</p>
+<p>在fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中添加如下代码：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.duoshuo_shortname)&#123; %&gt;</span><br><span class="line">&lt;i class=&quot;icon-comment&quot;&gt;&lt;/i&gt; </span><br><span class="line">&lt;span class=&quot;ds-thread-count&quot; data-thread-key=&quot;&lt;%= url %&gt;&quot;&gt;&lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt;条评论</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
+
+<p>尤其注意data-thread-key的设置,它和你之前配置多说的时候是一致的,每篇文章有一个独一无二的key。</p>
+<p>Fexo已经集成了多说，fexo&#x2F;layout&#x2F;_partial&#x2F;component&#x2F;duoshuo.ejs文件中，我们可以看到</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">data-thread-key=&quot;&lt;%= url %&gt;&quot;</span><br></pre></td></tr></table></figure>
+
+<p>注：</p>
+<ul>
+<li><p>不是fexo&#x2F;layout&#x2F;_partial&#x2F;duoshuo.ejs文件</p>
+</li>
+<li><p>使用<code>class=&quot;fa fa-spinner fa-spin&quot;</code>图标(没加载出来前就显示个菊花转转转)，需要引入引入font-awesome字体，在fexo&#x2F;layout&#x2F;_partial&#x2F;head.esj中head标签中添加如下引用</p>
+</li>
+</ul>
+<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">link</span> <span class="attr">rel</span>=<span class="string">&quot;stylesheet&quot;</span> <span class="attr">href</span>=<span class="string">&quot;//cdn.bootcss.com/font-awesome/4.3.0/css/font-awesome.min.css&quot;</span>&gt;</span></span><br></pre></td></tr></table></figure>
+<h4 id="多说自定义文本设置"><a href="#多说自定义文本设置" class="headerlink" title="多说自定义文本设置"></a>多说自定义文本设置</h4><p>主要设置三个参数：暂无评论，1条评论，{num}条评论</p>
+<p>设置结果如下所示：</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E5%A4%9A%E8%AF%B4%E8%87%AA%E5%AE%9A%E4%B9%89%E6%96%87%E6%9C%AC.png" alt="多说自定义文本设置">
+</p>
+
+<h4 id="查看运行结果"><a href="#查看运行结果" class="headerlink" title="查看运行结果"></a>查看运行结果</h4><p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E8%BF%90%E8%A1%8C%E7%BB%93%E6%9E%9C01.png" alt="fexo主题添加评论数运行结果01">
+</p>
+
+<p>发现无法显示访问数，没有达到预期的效果，顿时要崩溃了</p>
+<h4 id="一线生机"><a href="#一线生机" class="headerlink" title="一线生机"></a>一线生机</h4><p>查看多说官方文档，有如下发现：</p>
+<blockquote>
+<p>data-thread-key中:和,即冒号和逗号有特别的用途，请不要使用url或其他有这两个符号的内容作为data-thread-key。</p>
+</blockquote>
+<p><a href="http://dev.duoshuo.com/docs/5003ecd94cab3e7250000008">评论框调用代码参数说明</a></p>
+<p>Fexo主题默认的多说data-thread-key是url,包含”:”,这是Fexo主题的一大不足</p>
+<h4 id="重拾信心"><a href="#重拾信心" class="headerlink" title="重拾信心"></a>重拾信心</h4><p>将fexo&#x2F;layout&#x2F;_partial&#x2F;component&#x2F;duoshuo.ejs文件中data-thread-key改为如下：</p>
+<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="comment">&lt;!-- 多说评论框 start --&gt;</span></span><br><span class="line"><span class="tag">&lt;<span class="name">div</span> <span class="attr">class</span>=<span class="string">&quot;ds-thread&quot;</span> <span class="attr">data-thread-key</span>=<span class="string">&quot;&lt;%= page.layout %&gt;-&lt;%= page.slug %&gt;&quot;</span> </span></span><br><span class="line"><span class="tag"><span class="attr">data-title</span>=<span class="string">&quot;&lt;%= page.title %&gt;&quot;</span> <span class="attr">data-url</span>=<span class="string">&quot;&lt;%= url %&gt;&quot;</span>&gt;</span><span class="tag">&lt;/<span class="name">div</span>&gt;</span></span><br><span class="line"><span class="comment">&lt;!-- 多说评论框 end --&gt;</span></span><br></pre></td></tr></table></figure>
+
+<p>将fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中评论显示代码改为如下：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.duoshuo_shortname)&#123; %&gt;</span><br><span class="line">	&lt;i class=&quot;icon-comment&quot;&gt;&lt;/i&gt; </span><br><span class="line">	&lt;span class=&quot;ds-thread-count&quot; data-thread-key=&quot;&lt;%= page.layout %&gt;-&lt;%= page.slug %&gt;&quot;&gt;</span><br><span class="line">	&lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt; 条评论</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
+
+<p>运行观察结果,成功！</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/fexo/%E8%BF%90%E8%A1%8C%E7%BB%93%E6%9E%9C02.png" alt="fexo主题添加评论数运行结果01">
+</p>
+
+<h3 id="添加访问量显示"><a href="#添加访问量显示" class="headerlink" title="添加访问量显示"></a>添加访问量显示</h3><p>关于访问量统计这事儿,静态博客不太好搞,我找到了这个<a href="http://ibruce.info/2015/04/04/busuanzi/">不蒜子</a>,这位非著名码农自己做的访问统计,哈哈,点个赞</p>
+<h4 id="安装脚本"><a href="#安装脚本" class="headerlink" title="安装脚本"></a>安装脚本</h4><p>在fexo&#x2F;layout&#x2F;_partial&#x2F;head.esj文件的head标签中引入不算子js文件</p>
+<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">script</span> <span class="attr">async</span> <span class="attr">src</span>=<span class="string">&quot;//dn-lbstatics.qbox.me/busuanzi/2.3/busuanzi.pure.mini.js&quot;</span>&gt;</span><span class="language-javascript"></span></span><br><span class="line"><span class="language-javascript"></span><span class="tag">&lt;/<span class="name">script</span>&gt;</span></span><br></pre></td></tr></table></figure>
+
+<h4 id="安装标签"><a href="#安装标签" class="headerlink" title="安装标签"></a>安装标签</h4><p>在fexo&#x2F;layout&#x2F;_partial&#x2F;article.esj的header标签内的div标签中添加如下代码：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">&lt;% if (theme.busuanzi)&#123; %&gt;</span><br><span class="line">&lt;i class=&quot;fa fa-eye&quot;&gt;&lt;/i&gt; </span><br><span class="line">&lt;span id=&quot;busuanzi_container_page_pv&quot;&gt;</span><br><span class="line">   &amp;nbsp热度 &lt;span id=&quot;busuanzi_value_page_pv&quot;&gt;</span><br><span class="line">   &lt;i class=&quot;fa fa-spinner fa-spin&quot;&gt;&lt;/i&gt;&lt;/span&gt;℃</span><br><span class="line">&lt;/span&gt;</span><br><span class="line">&lt;% &#125; %&gt;</span><br></pre></td></tr></table></figure>
+<p>注：&amp;nbsp表示空格，是爲了增加”fa fa-eye” icon 與“熱度”的距離</p>
+<h4 id="配置"><a href="#配置" class="headerlink" title="配置"></a>配置</h4><p>hexo&#x2F;_config.yml添加如下设置：</p>
+<figure class="highlight yml"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 不算子 站点访问量及文章访问量统计</span></span><br><span class="line"><span class="attr">busuanzi:</span> <span class="literal">true</span></span><br></pre></td></tr></table></figure>
+
+<p>至此大功告成，运行结果如上图所示！</p>
+<h2 id="小技巧"><a href="#小技巧" class="headerlink" title="小技巧"></a>小技巧</h2><p>如上述的font-awesome字体库,若要查看网址链接的CSS有哪些class icon图标,可以通过开发者工具将CSS文件下载到本地，一般CSS样式是压缩过的，可以用sublime的HTML-CSS-JS Prettify插件，将css代码格式化(只需右击选择HTML&#x2F;CSS&#x2F;JS Prettify -&gt; Prettify Code即可)，再查找有哪些class icon。</p>
+<h2 id="参考链接"><a href="#参考链接" class="headerlink" title="参考链接"></a>参考链接</h2><ol>
+<li><a href="http://bblove.me/2015/05/30/hexo-setting-with-comments-and-visitors/">给hexo配置上评论和访问量</a></li>
+<li><a href="http://dev.duoshuo.com/docs/5003ecd94cab3e7250000008">多说官方文档：评论框调用代码参数说明</a></li>
+<li><a href="http://ibruce.info/2015/04/04/busuanzi/">不算子</a></li>
+<li><a href="https://bruceyu1994.github.io/2016/10/22/Fexo/">我的博客展示地址</a></li>
+</ol>
+]]></content>
+      <categories>
+        <category>tools</category>
+      </categories>
+      <tags>
+        <tag>Fexo</tag>
+        <tag>Hexo</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>Fiddler常見問題</title>
     <url>/2016/10/16/Fiddler%E5%B8%B8%E8%A6%8B%E5%95%8F%E9%A1%8C/</url>
     <content><![CDATA[<h2 id="无法显示会话结果"><a href="#无法显示会话结果" class="headerlink" title="无法显示会话结果"></a>无法显示会话结果</h2><p>可能是编码原因，一般Fiddler也会提示：</p>
@@ -2163,6 +2162,74 @@
       </categories>
       <tags>
         <tag>Fiddler</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Gprinter打印机驱动安装及设置</title>
+    <url>/2016/10/15/Gprinter%E6%89%93%E5%8D%B0%E6%9C%BA%E9%A9%B1%E5%8A%A8%E5%AE%89%E8%A3%85%E5%8F%8A%E8%AE%BE%E7%BD%AE/</url>
+    <content><![CDATA[<h2 id="驱动安装"><a href="#驱动安装" class="headerlink" title="驱动安装"></a>驱动安装</h2><ol>
+<li>找到驱动文件根目录下的Drivers文件夹并进入，双击“PrnInst.exe”，进入安装向导欢迎界面，如下图所示。</li>
+</ol>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step01.jpg" alt="Step 1">
+</p>
+
+<ol start="2">
+<li>点击“下一步”，进入选项界面，如下图所示</li>
+</ol>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step02.jpg" alt="Step 1">
+</p>
+
+<ol start="3">
+<li>点击“安装打印机”，进入“选择打印机界面”，如图所示，选择“GP-9034T”,点击“下一步”。</li>
+</ol>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step03.jpg" alt="Step 1">
+</p>
+
+<ol start="4">
+<li>进入打印机名称、端口和语言设置界面，端口选择“USB001”,语言默认简体中文，和名称一样默认，点击完成即可完成安装。</li>
+</ol>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step04.jpg" alt="Step 1">
+</p>
+
+<h2 id="驱动设置"><a href="#驱动设置" class="headerlink" title="驱动设置"></a>驱动设置</h2><ol>
+<li>进入系统设备和打印机，右击“Gprinter”打印机，选择“打印机首选项”，进入打印机首选项设置界面，如下图所示；</li>
+</ol>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step05.jpg" alt="Step 1">
+</p>
+
+<ol start="2">
+<li>在“选项”Tab页面，打印速度设为5cm&#x2F;s，打印浓度设为9，标签格式选择cm,宽度设为5，高度设为3，点击应用按钮；</li>
+</ol>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step06.jpg" alt="Step 1">
+</p>
+
+<ol start="3">
+<li>进入高级设置Tab页，感测器类型选择“间距”，介质设置为“缺省设置”，选项选择“撕纸”，点击应用按钮；</li>
+</ol>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step07.jpg" alt="Step 1">
+</p>
+
+<ol start="4">
+<li>进入“抖动Tab页”，抖动类型选择“无”，点击应用按钮；到此设置完成，点击确定按钮，保存所有设置。</li>
+</ol>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step08.jpg" alt="Step 1">
+</p>
+]]></content>
+      <categories>
+        <category>tools</category>
+      </categories>
+      <tags>
+        <tag>Gprinter</tag>
+        <tag>打印机</tag>
+        <tag>驱动</tag>
       </tags>
   </entry>
   <entry>
@@ -2454,137 +2521,6 @@
       </tags>
   </entry>
   <entry>
-    <title>Gprinter打印机驱动安装及设置</title>
-    <url>/2016/10/15/Gprinter%E6%89%93%E5%8D%B0%E6%9C%BA%E9%A9%B1%E5%8A%A8%E5%AE%89%E8%A3%85%E5%8F%8A%E8%AE%BE%E7%BD%AE/</url>
-    <content><![CDATA[<h2 id="驱动安装"><a href="#驱动安装" class="headerlink" title="驱动安装"></a>驱动安装</h2><ol>
-<li>找到驱动文件根目录下的Drivers文件夹并进入，双击“PrnInst.exe”，进入安装向导欢迎界面，如下图所示。</li>
-</ol>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step01.jpg" alt="Step 1">
-</p>
-
-<ol start="2">
-<li>点击“下一步”，进入选项界面，如下图所示</li>
-</ol>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step02.jpg" alt="Step 1">
-</p>
-
-<ol start="3">
-<li>点击“安装打印机”，进入“选择打印机界面”，如图所示，选择“GP-9034T”,点击“下一步”。</li>
-</ol>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step03.jpg" alt="Step 1">
-</p>
-
-<ol start="4">
-<li>进入打印机名称、端口和语言设置界面，端口选择“USB001”,语言默认简体中文，和名称一样默认，点击完成即可完成安装。</li>
-</ol>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step04.jpg" alt="Step 1">
-</p>
-
-<h2 id="驱动设置"><a href="#驱动设置" class="headerlink" title="驱动设置"></a>驱动设置</h2><ol>
-<li>进入系统设备和打印机，右击“Gprinter”打印机，选择“打印机首选项”，进入打印机首选项设置界面，如下图所示；</li>
-</ol>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step05.jpg" alt="Step 1">
-</p>
-
-<ol start="2">
-<li>在“选项”Tab页面，打印速度设为5cm&#x2F;s，打印浓度设为9，标签格式选择cm,宽度设为5，高度设为3，点击应用按钮；</li>
-</ol>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step06.jpg" alt="Step 1">
-</p>
-
-<ol start="3">
-<li>进入高级设置Tab页，感测器类型选择“间距”，介质设置为“缺省设置”，选项选择“撕纸”，点击应用按钮；</li>
-</ol>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step07.jpg" alt="Step 1">
-</p>
-
-<ol start="4">
-<li>进入“抖动Tab页”，抖动类型选择“无”，点击应用按钮；到此设置完成，点击确定按钮，保存所有设置。</li>
-</ol>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/Gprinter/PrnInst%20-%20Step08.jpg" alt="Step 1">
-</p>
-]]></content>
-      <categories>
-        <category>tools</category>
-      </categories>
-      <tags>
-        <tag>Gprinter</tag>
-        <tag>打印机</tag>
-        <tag>驱动</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Hexo搭建個人博客</title>
-    <url>/2016/10/15/Hexo%E6%90%AD%E5%BB%BA%E5%80%8B%E4%BA%BA%E5%8D%9A%E5%AE%A2/</url>
-    <content><![CDATA[<h2 id="搭建個人博客"><a href="#搭建個人博客" class="headerlink" title="搭建個人博客"></a>搭建個人博客</h2><h3 id="環境配置"><a href="#環境配置" class="headerlink" title="環境配置"></a>環境配置</h3><h4 id="安裝Git"><a href="#安裝Git" class="headerlink" title="安裝Git"></a>安裝Git</h4><h4 id="安裝node-js"><a href="#安裝node-js" class="headerlink" title="安裝node.js"></a>安裝node.js</h4><h3 id="配置Github"><a href="#配置Github" class="headerlink" title="配置Github"></a>配置Github</h3><h3 id="安裝Hexo"><a href="#安裝Hexo" class="headerlink" title="安裝Hexo"></a>安裝Hexo</h3><figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">$ npm install hexo-cli -g</span><br><span class="line">$ hexo init blog</span><br><span class="line">$ cd blog</span><br><span class="line">$ npm install</span><br></pre></td></tr></table></figure>
-
-<p>【PS】 <code>hexo init blog</code> 命令执行完后，会在当前目录下生成 blog 目录，blog 目录即为博客所在的目录</p>
-<p><a href="http://blog.csdn.net/lzrreach/article/details/52863798">手把手教你使用Hexo + Github Pages搭建个人独立博客</a></p>
-<h3 id="部署"><a href="#部署" class="headerlink" title="部署"></a>部署</h3><h4 id="配置"><a href="#配置" class="headerlink" title="配置"></a>配置</h4><p>blog目录下配置文件作如下修改</p>
-<figure class="highlight yml"><table><tr><td class="code"><pre><span class="line"><span class="attr">deploy:</span></span><br><span class="line">  <span class="attr">type:</span> <span class="string">git</span></span><br><span class="line">  <span class="attr">repository:</span> <span class="string">git@github.com:bruceyu1994/bruceyu1994.github.io</span></span><br><span class="line">  <span class="attr">branch:</span> <span class="string">master</span></span><br></pre></td></tr></table></figure>
-
-<h4 id="安装扩展"><a href="#安装扩展" class="headerlink" title="安装扩展"></a>安装扩展</h4><p><code>$ npm install hexo-deployer-git --save</code></p>
-<p>现在你就可以执行命令进行部署了</p>
-<h2 id="常見問題"><a href="#常見問題" class="headerlink" title="常見問題"></a>常見問題</h2><h3 id="无法识别带-号的标题"><a href="#无法识别带-号的标题" class="headerlink" title="无法识别带#号的标题"></a>无法识别带#号的标题</h3><p>如执行如下命令：</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">$ hexo n &quot;C#使用&quot;</span><br></pre></td></tr></table></figure>
-<p>则在_posts文件夹下生成”C-使用”，而不是”C#使用”</p>
-<blockquote>
-<p>貌似衹是文件名不支持#號,title生成沒有問題。</p>
-</blockquote>
-<h3 id="themes文件fexo主題无法push到Git服務器"><a href="#themes文件fexo主題无法push到Git服務器" class="headerlink" title="themes文件fexo主題无法push到Git服務器"></a>themes文件fexo主題无法push到Git服務器</h3><p>具體描述：無法add，執行 <code>git add .</code> 之後還是會提示fexo主題文件夾需要add</p>
-<p>【解決方案】</p>
-<p>将fexo目录下的 .git&#x2F; 文件夹删除即可 <code>add</code> 并 <code>push</code></p>
-<h3 id="部署時出現錯誤"><a href="#部署時出現錯誤" class="headerlink" title="部署時出現錯誤"></a>部署時出現錯誤</h3><figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">$ hexo d</span><br><span class="line">ERROR Deployer not found: git</span><br></pre></td></tr></table></figure>
-<p>可能原因：git部署工具沒有安裝，執行如下命令即可</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">npm install hexo-deployer-git --save 改了之后执行，然后再部署试试</span><br></pre></td></tr></table></figure>
-
-<h3 id="启用搜索页面，却无法进行搜索"><a href="#启用搜索页面，却无法进行搜索" class="headerlink" title="启用搜索页面，却无法进行搜索"></a>启用搜索页面，却无法进行搜索</h3><p>原因：没有安装 hexo-search 插件</p>
-<p>执行如下命令安装hexo-search插件，即可解决</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">$ npm install hexo-search --save</span><br></pre></td></tr></table></figure>
-
-<h3 id="warning-LF-will-be-replaced-by-CRLF"><a href="#warning-LF-will-be-replaced-by-CRLF" class="headerlink" title="warning: LF will be replaced by CRLF"></a>warning: LF will be replaced by CRLF</h3><p>原因：windows中的换行符为 CRLF， 而在Linux下的换行符为LF，所以hexo执行git add . 时出现提示</p>
-<p>解决方案：</p>
-<ol>
-<li><p>删除你hexo根目录下面的.deploy_git文件夹</p>
-</li>
-<li><p>执行 <code>$ git config --global core.autocrlf false</code>  &#x2F;&#x2F;禁用自动转换</p>
-</li>
-<li><p>重新执行如下命令，发现已没有之前的警告了</p>
-<p> <code>$ hexo clean</code><br> <code>$ hexo d -g</code></p>
-</li>
-<li><p>打开博客网址，进行验证是否成功</p>
-<p> <a href="https://www.zhihu.com/question/38219432/answer/123443945">参考链接</a></p>
-</li>
-</ol>
-<p>注：</p>
-<blockquote>
-<p>CRLF表示句尾使用回车换行两个字符(即我们常在Windows编程时使用”\r\n”换行)<br>LF表示表示句尾，只使用换行<br>CR表示只使用回车  </p>
-</blockquote>
-<h3 id="Permission-denied-publickey"><a href="#Permission-denied-publickey" class="headerlink" title="Permission denied (publickey)."></a>Permission denied (publickey).</h3><p>部署时执行 <code>hexo d</code> 命令时出现该错误</p>
-<blockquote>
-<p>fatal: Could not read from remote repository.</p>
-</blockquote>
-<p>【Reason】You’ve probably not added a public key to your SSH keys</p>
-<p>生成 publickey ，命令：<code>$ ssh-keygen -t rsa</code>; 然后将 publickey 添加到远程服务器即可。</p>
-<h2 id="常用命令"><a href="#常用命令" class="headerlink" title="常用命令"></a>常用命令</h2>]]></content>
-      <categories>
-        <category>tools</category>
-      </categories>
-      <tags>
-        <tag>Hexo</tag>
-        <tag>博客</tag>
-        <tag>Github</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>KV Cache 与 Prompt Caching：为什么稳定前缀能降低 Agent 成本</title>
     <url>/2026/11/14/KV-Cache%E4%B8%8EPrompt-Caching-%E4%B8%BA%E4%BB%80%E4%B9%88%E7%A8%B3%E5%AE%9A%E5%89%8D%E7%BC%80%E8%83%BD%E9%99%8D%E4%BD%8EAgent%E6%88%90%E6%9C%AC/</url>
     <content><![CDATA[<p>长时间运行的 Agent 有一个很容易被忽略的成本来源：每一轮调用模型时，系统提示词、工具定义、项目说明和历史消息都会再次出现在输入中。</p>
@@ -2799,6 +2735,34 @@
       </tags>
   </entry>
   <entry>
+    <title>RecyclerView的使用</title>
+    <url>/2016/11/20/RecyclerView%E7%9A%84%E4%BD%BF%E7%94%A8/</url>
+    <content><![CDATA[<h2 id="常见问题"><a href="#常见问题" class="headerlink" title="常见问题"></a>常见问题</h2><h3 id="Rendering-Problems"><a href="#Rendering-Problems" class="headerlink" title="Rendering Problems"></a>Rendering Problems</h3><p>在布局文件中添加 RecyclerView,会出现 Rendering Problems,具体问题如下图所示：</p>
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/RecycleView/exception.png" alt="Rendering Problems">
+</p>
+
+<p>详细异常如下：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">java.lang.IllegalStateException: Unable to locate mode 0</span><br><span class="line">	at android.view.DisplayInfo.findMode(DisplayInfo.java:458)</span><br><span class="line">	at android.view.DisplayInfo.getMode(DisplayInfo.java:445)</span><br><span class="line">	at android.view.Display.getRefreshRate(Display.java:648)</span><br><span class="line">	at android.support.v7.widget.RecyclerView.onAttachedToWindow(RecyclerView.java:2392)</span><br><span class="line">	at android.view.View.dispatchAttachedToWindow(View.java:15392)</span><br><span class="line">	at android.view.ViewGroup.dispatchAttachedToWindow(ViewGroup.java:2953)</span><br><span class="line">	at android.view.ViewGroup.dispatchAttachedToWindow(ViewGroup.java:2960)</span><br><span class="line">	at android.view.ViewGroup.dispatchAttachedToWindow(ViewGroup.java:2960)</span><br><span class="line">	at android.view.ViewGroup.dispatchAttachedToWindow(ViewGroup.java:2960)</span><br><span class="line">	at android.view.ViewGroup.dispatchAttachedToWindow(ViewGroup.java:2960)</span><br><span class="line">	at android.view.AttachInfo_Accessor.setAttachInfo(AttachInfo_Accessor.java:42)</span><br><span class="line">	at com.android.layoutlib.bridge.impl.RenderSessionImpl.inflate(RenderSessionImpl.java:333)</span><br><span class="line">	at com.android.layoutlib.bridge.Bridge.createSession(Bridge.java:429)</span><br><span class="line">	at com.android.ide.common.rendering.LayoutLibrary.createSession(LayoutLibrary.java:389)</span><br><span class="line">	at com.android.tools.idea.rendering.RenderTask$2.compute(RenderTask.java:548)</span><br><span class="line">	at com.android.tools.idea.rendering.RenderTask$2.compute(RenderTask.java:533)</span><br><span class="line">	at com.intellij.openapi.application.impl.ApplicationImpl.runReadAction(ApplicationImpl.java:966)</span><br><span class="line">	at com.android.tools.idea.rendering.RenderTask.createRenderSession(RenderTask.java:533)</span><br><span class="line">	at com.android.tools.idea.rendering.RenderTask.lambda$inflate$53(RenderTask.java:659)</span><br><span class="line">	at java.util.concurrent.FutureTask.run(FutureTask.java:266)</span><br><span class="line">	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1142)</span><br><span class="line">	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:617)</span><br><span class="line">	at java.lang.Thread.run(Thread.java:745)</span><br></pre></td></tr></table></figure>
+
+<p>我的工程中的 build.gradle dependencies如下：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">compile &#x27;com.android.support:appcompat-v7:25.0.0&#x27;</span><br><span class="line">compile &#x27;com.android.support:recyclerview-v7:25.0.0&#x27;</span><br></pre></td></tr></table></figure>
+
+<p>改为如下即可解决问题，貌似是25.0.0的bug</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">compile &#x27;com.android.support:appcompat-v7:25.0.1&#x27;</span><br><span class="line">compile &#x27;com.android.support:recyclerview-v7:25.0.1&#x27;</span><br></pre></td></tr></table></figure>
+
+<p>Sync Now 之后，问题完美解决</p>
+<p><a href="http://stackoverflow.com/questions/40161934/exception-raised-during-rendering-unable-to-locate-mode-0">参考网址</a></p>
+]]></content>
+      <categories>
+        <category>mobile development</category>
+      </categories>
+      <tags>
+        <tag>RecyclerView</tag>
+        <tag>Exception</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>Markdown 常见问题</title>
     <url>/2016/10/15/Markdown%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98/</url>
     <content><![CDATA[<h2 id="添加图片"><a href="#添加图片" class="headerlink" title="添加图片"></a>添加图片</h2><ol>
@@ -2831,31 +2795,66 @@
       </tags>
   </entry>
   <entry>
-    <title>RecyclerView的使用</title>
-    <url>/2016/11/20/RecyclerView%E7%9A%84%E4%BD%BF%E7%94%A8/</url>
-    <content><![CDATA[<h2 id="常见问题"><a href="#常见问题" class="headerlink" title="常见问题"></a>常见问题</h2><h3 id="Rendering-Problems"><a href="#Rendering-Problems" class="headerlink" title="Rendering Problems"></a>Rendering Problems</h3><p>在布局文件中添加 RecyclerView,会出现 Rendering Problems,具体问题如下图所示：</p>
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/iamyuzhe/images@master/RecycleView/exception.png" alt="Rendering Problems">
-</p>
+    <title>Hexo搭建個人博客</title>
+    <url>/2016/10/15/Hexo%E6%90%AD%E5%BB%BA%E5%80%8B%E4%BA%BA%E5%8D%9A%E5%AE%A2/</url>
+    <content><![CDATA[<h2 id="搭建個人博客"><a href="#搭建個人博客" class="headerlink" title="搭建個人博客"></a>搭建個人博客</h2><h3 id="環境配置"><a href="#環境配置" class="headerlink" title="環境配置"></a>環境配置</h3><h4 id="安裝Git"><a href="#安裝Git" class="headerlink" title="安裝Git"></a>安裝Git</h4><h4 id="安裝node-js"><a href="#安裝node-js" class="headerlink" title="安裝node.js"></a>安裝node.js</h4><h3 id="配置Github"><a href="#配置Github" class="headerlink" title="配置Github"></a>配置Github</h3><h3 id="安裝Hexo"><a href="#安裝Hexo" class="headerlink" title="安裝Hexo"></a>安裝Hexo</h3><figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">$ npm install hexo-cli -g</span><br><span class="line">$ hexo init blog</span><br><span class="line">$ cd blog</span><br><span class="line">$ npm install</span><br></pre></td></tr></table></figure>
 
-<p>详细异常如下：</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">java.lang.IllegalStateException: Unable to locate mode 0</span><br><span class="line">	at android.view.DisplayInfo.findMode(DisplayInfo.java:458)</span><br><span class="line">	at android.view.DisplayInfo.getMode(DisplayInfo.java:445)</span><br><span class="line">	at android.view.Display.getRefreshRate(Display.java:648)</span><br><span class="line">	at android.support.v7.widget.RecyclerView.onAttachedToWindow(RecyclerView.java:2392)</span><br><span class="line">	at android.view.View.dispatchAttachedToWindow(View.java:15392)</span><br><span class="line">	at android.view.ViewGroup.dispatchAttachedToWindow(ViewGroup.java:2953)</span><br><span class="line">	at android.view.ViewGroup.dispatchAttachedToWindow(ViewGroup.java:2960)</span><br><span class="line">	at android.view.ViewGroup.dispatchAttachedToWindow(ViewGroup.java:2960)</span><br><span class="line">	at android.view.ViewGroup.dispatchAttachedToWindow(ViewGroup.java:2960)</span><br><span class="line">	at android.view.ViewGroup.dispatchAttachedToWindow(ViewGroup.java:2960)</span><br><span class="line">	at android.view.AttachInfo_Accessor.setAttachInfo(AttachInfo_Accessor.java:42)</span><br><span class="line">	at com.android.layoutlib.bridge.impl.RenderSessionImpl.inflate(RenderSessionImpl.java:333)</span><br><span class="line">	at com.android.layoutlib.bridge.Bridge.createSession(Bridge.java:429)</span><br><span class="line">	at com.android.ide.common.rendering.LayoutLibrary.createSession(LayoutLibrary.java:389)</span><br><span class="line">	at com.android.tools.idea.rendering.RenderTask$2.compute(RenderTask.java:548)</span><br><span class="line">	at com.android.tools.idea.rendering.RenderTask$2.compute(RenderTask.java:533)</span><br><span class="line">	at com.intellij.openapi.application.impl.ApplicationImpl.runReadAction(ApplicationImpl.java:966)</span><br><span class="line">	at com.android.tools.idea.rendering.RenderTask.createRenderSession(RenderTask.java:533)</span><br><span class="line">	at com.android.tools.idea.rendering.RenderTask.lambda$inflate$53(RenderTask.java:659)</span><br><span class="line">	at java.util.concurrent.FutureTask.run(FutureTask.java:266)</span><br><span class="line">	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1142)</span><br><span class="line">	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:617)</span><br><span class="line">	at java.lang.Thread.run(Thread.java:745)</span><br></pre></td></tr></table></figure>
+<p>【PS】 <code>hexo init blog</code> 命令执行完后，会在当前目录下生成 blog 目录，blog 目录即为博客所在的目录</p>
+<p><a href="http://blog.csdn.net/lzrreach/article/details/52863798">手把手教你使用Hexo + Github Pages搭建个人独立博客</a></p>
+<h3 id="部署"><a href="#部署" class="headerlink" title="部署"></a>部署</h3><h4 id="配置"><a href="#配置" class="headerlink" title="配置"></a>配置</h4><p>blog目录下配置文件作如下修改</p>
+<figure class="highlight yml"><table><tr><td class="code"><pre><span class="line"><span class="attr">deploy:</span></span><br><span class="line">  <span class="attr">type:</span> <span class="string">git</span></span><br><span class="line">  <span class="attr">repository:</span> <span class="string">git@github.com:bruceyu1994/bruceyu1994.github.io</span></span><br><span class="line">  <span class="attr">branch:</span> <span class="string">master</span></span><br></pre></td></tr></table></figure>
 
-<p>我的工程中的 build.gradle dependencies如下：</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">compile &#x27;com.android.support:appcompat-v7:25.0.0&#x27;</span><br><span class="line">compile &#x27;com.android.support:recyclerview-v7:25.0.0&#x27;</span><br></pre></td></tr></table></figure>
+<h4 id="安装扩展"><a href="#安装扩展" class="headerlink" title="安装扩展"></a>安装扩展</h4><p><code>$ npm install hexo-deployer-git --save</code></p>
+<p>现在你就可以执行命令进行部署了</p>
+<h2 id="常見問題"><a href="#常見問題" class="headerlink" title="常見問題"></a>常見問題</h2><h3 id="无法识别带-号的标题"><a href="#无法识别带-号的标题" class="headerlink" title="无法识别带#号的标题"></a>无法识别带#号的标题</h3><p>如执行如下命令：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">$ hexo n &quot;C#使用&quot;</span><br></pre></td></tr></table></figure>
+<p>则在_posts文件夹下生成”C-使用”，而不是”C#使用”</p>
+<blockquote>
+<p>貌似衹是文件名不支持#號,title生成沒有問題。</p>
+</blockquote>
+<h3 id="themes文件fexo主題无法push到Git服務器"><a href="#themes文件fexo主題无法push到Git服務器" class="headerlink" title="themes文件fexo主題无法push到Git服務器"></a>themes文件fexo主題无法push到Git服務器</h3><p>具體描述：無法add，執行 <code>git add .</code> 之後還是會提示fexo主題文件夾需要add</p>
+<p>【解決方案】</p>
+<p>将fexo目录下的 .git&#x2F; 文件夹删除即可 <code>add</code> 并 <code>push</code></p>
+<h3 id="部署時出現錯誤"><a href="#部署時出現錯誤" class="headerlink" title="部署時出現錯誤"></a>部署時出現錯誤</h3><figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">$ hexo d</span><br><span class="line">ERROR Deployer not found: git</span><br></pre></td></tr></table></figure>
+<p>可能原因：git部署工具沒有安裝，執行如下命令即可</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">npm install hexo-deployer-git --save 改了之后执行，然后再部署试试</span><br></pre></td></tr></table></figure>
 
-<p>改为如下即可解决问题，貌似是25.0.0的bug</p>
-<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">compile &#x27;com.android.support:appcompat-v7:25.0.1&#x27;</span><br><span class="line">compile &#x27;com.android.support:recyclerview-v7:25.0.1&#x27;</span><br></pre></td></tr></table></figure>
+<h3 id="启用搜索页面，却无法进行搜索"><a href="#启用搜索页面，却无法进行搜索" class="headerlink" title="启用搜索页面，却无法进行搜索"></a>启用搜索页面，却无法进行搜索</h3><p>原因：没有安装 hexo-search 插件</p>
+<p>执行如下命令安装hexo-search插件，即可解决</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">$ npm install hexo-search --save</span><br></pre></td></tr></table></figure>
 
-<p>Sync Now 之后，问题完美解决</p>
-<p><a href="http://stackoverflow.com/questions/40161934/exception-raised-during-rendering-unable-to-locate-mode-0">参考网址</a></p>
-]]></content>
+<h3 id="warning-LF-will-be-replaced-by-CRLF"><a href="#warning-LF-will-be-replaced-by-CRLF" class="headerlink" title="warning: LF will be replaced by CRLF"></a>warning: LF will be replaced by CRLF</h3><p>原因：windows中的换行符为 CRLF， 而在Linux下的换行符为LF，所以hexo执行git add . 时出现提示</p>
+<p>解决方案：</p>
+<ol>
+<li><p>删除你hexo根目录下面的.deploy_git文件夹</p>
+</li>
+<li><p>执行 <code>$ git config --global core.autocrlf false</code>  &#x2F;&#x2F;禁用自动转换</p>
+</li>
+<li><p>重新执行如下命令，发现已没有之前的警告了</p>
+<p> <code>$ hexo clean</code><br> <code>$ hexo d -g</code></p>
+</li>
+<li><p>打开博客网址，进行验证是否成功</p>
+<p> <a href="https://www.zhihu.com/question/38219432/answer/123443945">参考链接</a></p>
+</li>
+</ol>
+<p>注：</p>
+<blockquote>
+<p>CRLF表示句尾使用回车换行两个字符(即我们常在Windows编程时使用”\r\n”换行)<br>LF表示表示句尾，只使用换行<br>CR表示只使用回车  </p>
+</blockquote>
+<h3 id="Permission-denied-publickey"><a href="#Permission-denied-publickey" class="headerlink" title="Permission denied (publickey)."></a>Permission denied (publickey).</h3><p>部署时执行 <code>hexo d</code> 命令时出现该错误</p>
+<blockquote>
+<p>fatal: Could not read from remote repository.</p>
+</blockquote>
+<p>【Reason】You’ve probably not added a public key to your SSH keys</p>
+<p>生成 publickey ，命令：<code>$ ssh-keygen -t rsa</code>; 然后将 publickey 添加到远程服务器即可。</p>
+<h2 id="常用命令"><a href="#常用命令" class="headerlink" title="常用命令"></a>常用命令</h2>]]></content>
       <categories>
-        <category>mobile development</category>
+        <category>tools</category>
       </categories>
       <tags>
-        <tag>RecyclerView</tag>
-        <tag>Exception</tag>
+        <tag>Hexo</tag>
+        <tag>博客</tag>
+        <tag>Github</tag>
       </tags>
   </entry>
   <entry>
@@ -2997,6 +2996,24 @@
       <tags>
         <tag>windows</tag>
         <tag>win10</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Word常见问题</title>
+    <url>/2017/03/06/Word%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98/</url>
+    <content><![CDATA[<h2 id="Word-2016"><a href="#Word-2016" class="headerlink" title="Word 2016"></a>Word 2016</h2><h3 id="文字重叠"><a href="#文字重叠" class="headerlink" title="文字重叠"></a>文字重叠</h3><p>【Reason】计算机中没有相应的字体  </p>
+<p>【Solution】</p>
+<ul>
+<li>选中重叠字体，查看字体类型</li>
+<li>百度或谷歌搜索相应的字体并下载</li>
+<li>将下载的字体复制到 “C:\Windows\Fonts” 目录下即可</li>
+</ul>
+]]></content>
+      <categories>
+        <category>tools</category>
+      </categories>
+      <tags>
+        <tag>Word</tag>
       </tags>
   </entry>
   <entry>
@@ -3279,33 +3296,6 @@
       </tags>
   </entry>
   <entry>
-    <title>Word常见问题</title>
-    <url>/2017/03/06/Word%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98/</url>
-    <content><![CDATA[<h2 id="Word-2016"><a href="#Word-2016" class="headerlink" title="Word 2016"></a>Word 2016</h2><h3 id="文字重叠"><a href="#文字重叠" class="headerlink" title="文字重叠"></a>文字重叠</h3><p>【Reason】计算机中没有相应的字体  </p>
-<p>【Solution】</p>
-<ul>
-<li>选中重叠字体，查看字体类型</li>
-<li>百度或谷歌搜索相应的字体并下载</li>
-<li>将下载的字体复制到 “C:\Windows\Fonts” 目录下即可</li>
-</ul>
-]]></content>
-      <categories>
-        <category>tools</category>
-      </categories>
-      <tags>
-        <tag>Word</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>test</title>
-    <url>/2016/10/23/test/</url>
-    <content><![CDATA[<p>測試博客</p>
-]]></content>
-      <categories>
-        <category>tools</category>
-      </categories>
-  </entry>
-  <entry>
     <title>Git之旅</title>
     <url>/2016/10/14/git%E4%B9%8B%E6%97%85/</url>
     <content><![CDATA[<h2 id="git-diff-探究"><a href="#git-diff-探究" class="headerlink" title="git diff 探究"></a>git diff 探究</h2><blockquote>
@@ -3377,7 +3367,7 @@
 </ul>
 <ol>
 <li>先输入$ git remote rm origin</li>
-<li>再输入$ git remote add origin <a href="mailto:&#103;&#x69;&#x74;&#x40;&#99;&#x6e;&#98;&#46;&#x63;&#x6f;&#x6f;&#108;">git@cnb.cool</a>:iamyuzhe&#x2F;blog&#x2F;blog.git</li>
+<li>再输入$ git remote add origin <a href="mailto:&#103;&#x69;&#x74;&#64;&#99;&#110;&#98;&#x2e;&#99;&#x6f;&#x6f;&#x6c;">git@cnb.cool</a>:iamyuzhe&#x2F;blog&#x2F;blog.git</li>
 </ol>
 <h3 id="2-warning-LF-will-be-replaced-by-CRLF"><a href="#2-warning-LF-will-be-replaced-by-CRLF" class="headerlink" title="2. warning: LF will be replaced by CRLF"></a>2. warning: LF will be replaced by CRLF</h3><p>运行如下命令时；</p>
 <figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">$ git add .</span><br><span class="line">warning: LF will be replaced by CRLF in _config.yml.</span><br><span class="line">The file will have its original line endings in your working directory.</span><br></pre></td></tr></table></figure>
@@ -3430,6 +3420,15 @@
         <tag>git</tag>
         <tag>命令</tag>
       </tags>
+  </entry>
+  <entry>
+    <title>test</title>
+    <url>/2016/10/23/test/</url>
+    <content><![CDATA[<p>測試博客</p>
+]]></content>
+      <categories>
+        <category>tools</category>
+      </categories>
   </entry>
   <entry>
     <title>在华为昇腾上部署 DeepSeek V4，并接入本地 Claude Code</title>
@@ -3654,6 +3653,46 @@
         <tag>华为昇腾</tag>
         <tag>vLLM</tag>
         <tag>大模型部署</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>我的书架</title>
+    <url>/2017/01/14/%E6%88%91%E7%9A%84%E4%B9%A6%E6%9E%B6/</url>
+    <content><![CDATA[<h2 id="The-First-Floor-Computer"><a href="#The-First-Floor-Computer" class="headerlink" title="The First Floor(Computer)"></a>The First Floor(Computer)</h2><blockquote>
+<ul>
+<li>硅谷之光</li>
+<li>失控</li>
+<li>人月神话</li>
+<li>大教堂与集市（开源运动的《圣经》）</li>
+</ul>
+</blockquote>
+<h2 id="The-Second-Floor-Philosophy"><a href="#The-Second-Floor-Philosophy" class="headerlink" title="The Second Floor(Philosophy)"></a>The Second Floor(Philosophy)</h2><blockquote>
+<ul>
+<li>苏菲的世界</li>
+</ul>
+</blockquote>
+<h2 id="The-Third-Floor-國學"><a href="#The-Third-Floor-國學" class="headerlink" title="The Third Floor(國學)"></a>The Third Floor(國學)</h2><blockquote>
+<ul>
+<li>心经</li>
+<li>坛经</li>
+<li>传习录</li>
+</ul>
+</blockquote>
+<h2 id="The-Fourth-Floor-Others"><a href="#The-Fourth-Floor-Others" class="headerlink" title="The Fourth Floor(Others)"></a>The Fourth Floor(Others)</h2><blockquote>
+<ul>
+<li>卓有成效的管理者</li>
+<li>高效能人士的7个习惯</li>
+<li>自私的基因</li>
+</ul>
+</blockquote>
+]]></content>
+      <categories>
+        <category>hobbies</category>
+      </categories>
+      <tags>
+        <tag>书籍</tag>
+        <tag>book</tag>
+        <tag>reading</tag>
       </tags>
   </entry>
   <entry>
@@ -4097,43 +4136,19 @@
       </tags>
   </entry>
   <entry>
-    <title>我的书架</title>
-    <url>/2017/01/14/%E6%88%91%E7%9A%84%E4%B9%A6%E6%9E%B6/</url>
-    <content><![CDATA[<h2 id="The-First-Floor-Computer"><a href="#The-First-Floor-Computer" class="headerlink" title="The First Floor(Computer)"></a>The First Floor(Computer)</h2><blockquote>
-<ul>
-<li>硅谷之光</li>
-<li>失控</li>
-<li>人月神话</li>
-<li>大教堂与集市（开源运动的《圣经》）</li>
-</ul>
-</blockquote>
-<h2 id="The-Second-Floor-Philosophy"><a href="#The-Second-Floor-Philosophy" class="headerlink" title="The Second Floor(Philosophy)"></a>The Second Floor(Philosophy)</h2><blockquote>
-<ul>
-<li>苏菲的世界</li>
-</ul>
-</blockquote>
-<h2 id="The-Third-Floor-國學"><a href="#The-Third-Floor-國學" class="headerlink" title="The Third Floor(國學)"></a>The Third Floor(國學)</h2><blockquote>
-<ul>
-<li>心经</li>
-<li>坛经</li>
-<li>传习录</li>
-</ul>
-</blockquote>
-<h2 id="The-Fourth-Floor-Others"><a href="#The-Fourth-Floor-Others" class="headerlink" title="The Fourth Floor(Others)"></a>The Fourth Floor(Others)</h2><blockquote>
-<ul>
-<li>卓有成效的管理者</li>
-<li>高效能人士的7个习惯</li>
-<li>自私的基因</li>
-</ul>
+    <title>正則表達式</title>
+    <url>/2016/10/16/%E6%AD%A3%E5%89%87%E8%A1%A8%E9%81%94%E5%BC%8F/</url>
+    <content><![CDATA[<h2 id="匹配任意字符"><a href="#匹配任意字符" class="headerlink" title="匹配任意字符"></a>匹配任意字符</h2><p>使用([\s\S]*)</p>
+<p>注：</p>
+<blockquote>
+<p>此不同于(.*),(.*)不匹配换行符\n, 而\s匹配任何空白字符，包括空格、制表符、换页符等等,\S匹配任何非空白字符,合起来，([\s\S]*)可匹配任意字符</p>
 </blockquote>
 ]]></content>
       <categories>
-        <category>hobbies</category>
+        <category>tools</category>
       </categories>
       <tags>
-        <tag>书籍</tag>
-        <tag>book</tag>
-        <tag>reading</tag>
+        <tag>正則表達式</tag>
       </tags>
   </entry>
   <entry>
@@ -4224,281 +4239,6 @@
       <tags>
         <tag>诗词</tag>
         <tag>life</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>软件开发流程</title>
-    <url>/2016/10/15/%E8%BD%AF%E4%BB%B6%E5%BC%80%E5%8F%91%E6%B5%81%E7%A8%8B/</url>
-    <content><![CDATA[<p><em><strong>参考自<a href="http://baike.baidu.com/link?url=cD6VLiJSqMkCLSe-7X6yB5oapMb5aD3_Vgh0PsVGkTaE8pd5rvKXUGEfKpIkZB_xnZyZ1z7Zb9WW5wwnO5mMrCaHgDhu-Nl-k8IQuNeXxyIVEhCHNrxNyrk-84CnGqU44iLJa4F3Vswkm6aYCAYK5a">百度百科</a></strong></em></p>
-<h2 id="需求分析"><a href="#需求分析" class="headerlink" title="需求分析"></a>需求分析</h2><ol>
-<li>了解需求</li>
-<li>大功能</li>
-<li>小功能</li>
-<li>用户群体</li>
-</ol>
-<h2 id="系统设计"><a href="#系统设计" class="headerlink" title="系统设计"></a>系统设计</h2><ol>
-<li>基本处理流程</li>
-<li>系统组织结构</li>
-<li>模块划分</li>
-<li>功能分配</li>
-<li>接口设计</li>
-<li>运行设计</li>
-<li>数据结构设计</li>
-<li>出错处理设计</li>
-</ol>
-<h2 id="详细设计"><a href="#详细设计" class="headerlink" title="详细设计"></a>详细设计</h2><ol>
-<li>算法</li>
-<li>数据结构</li>
-<li>类的层次结构及调用关系</li>
-</ol>
-<blockquote>
-<p>PS: 应当足够详细，能够根据详细设计进行编码</p>
-</blockquote>
-<h2 id="编码"><a href="#编码" class="headerlink" title="编码"></a>编码</h2><ul>
-<li>实现各模块功能</li>
-</ul>
-<blockquote>
-<p>PS: 通常占软件开发1&#x2F;3的时间</p>
-</blockquote>
-<h2 id="测试"><a href="#测试" class="headerlink" title="测试"></a>测试</h2><ol>
-<li>按照执行方：内部测试&#x2F;外部测试</li>
-<li>按照测试范围： 模块测试&#x2F;整体联调</li>
-<li>按照条件： 正常操作情况测试&#x2F;异常操作情况测试</li>
-<li>按照测试输入范围： 全覆盖测试&#x2F;抽样测试</li>
-</ol>
-<blockquote>
-<p>PS: 测试同样是项目研发中一个相当重要步骤</p>
-</blockquote>
-<h2 id="软件交付"><a href="#软件交付" class="headerlink" title="软件交付"></a>软件交付</h2><ol>
-<li>目标程序</li>
-<li>数据字典</li>
-<li>《用户使用指南》</li>
-<li>需求报告</li>
-<li>设计报告</li>
-<li>测试报告</li>
-</ol>
-<h2 id="验收"><a href="#验收" class="headerlink" title="验收"></a>验收</h2><h2 id="维护"><a href="#维护" class="headerlink" title="维护"></a>维护</h2><ul>
-<li>需求&#x2F;环境变化 –&gt; 全部&#x2F;部分修改</li>
-</ul>
-]]></content>
-      <categories>
-        <category>mobile development</category>
-      </categories>
-      <tags>
-        <tag>软件开发</tag>
-        <tag>流程</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>正則表達式</title>
-    <url>/2016/10/16/%E6%AD%A3%E5%89%87%E8%A1%A8%E9%81%94%E5%BC%8F/</url>
-    <content><![CDATA[<h2 id="匹配任意字符"><a href="#匹配任意字符" class="headerlink" title="匹配任意字符"></a>匹配任意字符</h2><p>使用([\s\S]*)</p>
-<p>注：</p>
-<blockquote>
-<p>此不同于(.*),(.*)不匹配换行符\n, 而\s匹配任何空白字符，包括空格、制表符、换页符等等,\S匹配任何非空白字符,合起来，([\s\S]*)可匹配任意字符</p>
-</blockquote>
-]]></content>
-      <categories>
-        <category>tools</category>
-      </categories>
-      <tags>
-        <tag>正則表達式</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>雅思口语从 6 分到 7 分：先判断你卡在哪里</title>
-    <url>/2026/11/01/%E9%9B%85%E6%80%9D%E5%8F%A3%E8%AF%AD%E4%BB%8E6%E5%88%86%E5%88%B07%E5%88%86/</url>
-    <content><![CDATA[<p>有些考生第一次拿到雅思口语 6.5，一个月后再考变成 6，再过一段时间还是 6.5。投入了更多时间，成绩却始终没有突破。</p>
-<p>问题可能不是“不够努力”，而是没有判断清楚自己究竟卡在哪里。</p>
-<p>Keith 在 <strong>IELTS Speaking from 6 to 7: Why you are stuck at Band 6</strong> 中提出了一个很实用的诊断模型：雅思分数不是几个孤立的点，而是一个个有宽度的区间。同样拿到 6 分的两个人，真实水平可能处在这个区间的两端，需要采用完全不同的学习策略。[cite:1][cite:2]</p>
-<span id="more"></span>
-
-<h2 id="分数是区间，不是一个点"><a href="#分数是区间，不是一个点" class="headerlink" title="分数是区间，不是一个点"></a>分数是区间，不是一个点</h2><p>很多人会把雅思分数理解成一条刻度线：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">6.0 -------- 7.0 -------- 8.0</span><br></pre></td></tr></table></figure>
-
-<p>仿佛从 6 分到 7 分，只需要沿着这条线前进一步。但实际情况更接近三个相邻的区间：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">|------ Band 6 ------|------ Band 7 ------|------ Band 8 ------|</span><br></pre></td></tr></table></figure>
-
-<p>一个人可能刚刚进入 Band 6，另一个人可能已经接近 Band 7。两个人的成绩单都写着 6，但提分距离完全不同。</p>
-<ul>
-<li><strong>Band 6 区间底部</strong>：核心问题通常是实际口语能力不足。</li>
-<li><strong>Band 6 区间顶部</strong>：语言能力可能已经接近要求，主要问题更可能是考试认知、答题方法或练习不足。</li>
-</ul>
-<p>因此，“怎样从 6 分提高到 7 分”并没有一个适用于所有人的答案。第一步不是背更多单词，而是先确定自己的位置。</p>
-<h2 id="判断自己属于哪一种情况"><a href="#判断自己属于哪一种情况" class="headerlink" title="判断自己属于哪一种情况"></a>判断自己属于哪一种情况</h2><h3 id="情况一：语言能力还没有达到要求"><a href="#情况一：语言能力还没有达到要求" class="headerlink" title="情况一：语言能力还没有达到要求"></a>情况一：语言能力还没有达到要求</h3><p>如果经常提出下面的问题，通常说明基础语言能力仍是主要瓶颈：</p>
-<ul>
-<li>这个答案应该使用哪一种时态？</li>
-<li>这里应该使用哪个介词？</li>
-<li>我知道这个词，但说话时总是想不起来。</li>
-<li>一开口就要先在脑中翻译中文。</li>
-<li>换一个不熟悉的话题就无法持续表达。</li>
-</ul>
-<p>这类考生即使反复刷雅思题，也可能只是在重复暴露同一个问题：语法、词汇和表达还没有转化为自动化的口语能力。</p>
-<h3 id="情况二：应试技巧限制了真实水平"><a href="#情况二：应试技巧限制了真实水平" class="headerlink" title="情况二：应试技巧限制了真实水平"></a>情况二：应试技巧限制了真实水平</h3><p>如果更关心下面的问题，说明可能已经接近 Band 7，但还不够熟悉考试：</p>
-<ul>
-<li>为什么考官总是打断我？</li>
-<li>为什么考官不让我继续说？</li>
-<li>Part 2 只说了一分钟怎么办？</li>
-<li>Part 1 应该说多长？</li>
-<li>Part 3 怎样展开观点？</li>
-</ul>
-<p>考官打断回答不一定意味着表现不好，也可能只是需要控制考试节奏。Part 2 没有说满两分钟，则说明对题卡组织和计时练习还不熟悉。</p>
-<p>这类考生仍然需要提升语言，但复习重点应该更多地转向考试结构、限时表达和模拟练习。</p>
-<h2 id="路径一：先提高真实口语能力"><a href="#路径一：先提高真实口语能力" class="headerlink" title="路径一：先提高真实口语能力"></a>路径一：先提高真实口语能力</h2><p>如果处在 Band 6 的底部，Keith 给出的建议非常直接：<strong>暂时停止刷雅思题，用大约两个月学习通用英语。</strong></p>
-<p>这不是停止学习，而是暂时离开分数压力，把注意力重新放回英语本身。只练雅思题，就像足球运动员只练射门，却不练传球、带球、跑位和临场反应。熟悉题目不等于真正提高了交流能力。</p>
-<h3 id="减少工具，而不是不断收集工具"><a href="#减少工具，而不是不断收集工具" class="headerlink" title="减少工具，而不是不断收集工具"></a>减少工具，而不是不断收集工具</h3><p>常见误区是同时使用十几本书、多个网站和大量 App，最后时间都花在寻找资源、切换平台和比较课程上。</p>
-<p>更有效的做法是只保留一两个主要工具：</p>
-<ul>
-<li>一本系统语法书；</li>
-<li>一本按主题组织的词汇书；</li>
-<li>一个带字幕、查词和生词收藏功能的视频工具；</li>
-<li>一个稳定的口语练习渠道。</li>
-</ul>
-<p>视频中推荐的具体应用可能随着时间变化，但选择工具的原则没有变：它应该让人能够在真实语境中听到表达、理解含义、保存内容并立即练习，而不是不断把注意力带到新的推荐页面。</p>
-<h3 id="用固定线索建立学习习惯"><a href="#用固定线索建立学习习惯" class="headerlink" title="用固定线索建立学习习惯"></a>用固定线索建立学习习惯</h3><p>学习习惯需要一个清晰的触发线索，可以是时间，也可以是地点：</p>
-<ul>
-<li>每天早餐后练习 30 分钟；</li>
-<li>每天下班到家后立即开始；</li>
-<li>坐到固定书桌前，就只做英语练习。</li>
-</ul>
-<p>重点不在于某一天学了多久，而在于能否稳定重复。语言能力来自长期积累，规律、耐心和持续性比偶尔进行一次长时间突击更重要。</p>
-<p>同时，学习内容应该尽量与个人兴趣相关。喜欢科技、电影或旅行，就围绕这些内容听、读和表达。越愿意主动接触，练习越容易持续。</p>
-<h3 id="用“冰箱练习法”提高流利度"><a href="#用“冰箱练习法”提高流利度" class="headerlink" title="用“冰箱练习法”提高流利度"></a>用“冰箱练习法”提高流利度</h3><p>视频介绍了一种来自记忆游戏的练习方法，可以称为 <strong>Fridge Technique</strong>。</p>
-<p>传统游戏会不断重复并增加冰箱里的物品：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">In my fridge, there is a bottle of milk.</span><br><span class="line"></span><br><span class="line">In my fridge, there is a bottle of milk and a slice of cheese.</span><br><span class="line"></span><br><span class="line">In my fridge, there is a bottle of milk, a slice of cheese and some mustard.</span><br></pre></td></tr></table></figure>
-
-<p>口语练习也可以采用相同方式：每次重复已有句子，再增加一个新的短语或从句。</p>
-<p>例如，回答 <code>Where are you from?</code>：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">I&#x27;m from Manchester.</span><br><span class="line"></span><br><span class="line">I&#x27;m from Manchester, which is in the north of England.</span><br><span class="line"></span><br><span class="line">I&#x27;m from Manchester, which is in the north of England,</span><br><span class="line">a beautiful part of the country, by the way.</span><br></pre></td></tr></table></figure>
-
-<p>回答 <code>What do you like about your hometown?</code>：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">I think it&#x27;s a lovely place.</span><br><span class="line"></span><br><span class="line">I think it&#x27;s a lovely place because it&#x27;s not far from the sea.</span><br><span class="line"></span><br><span class="line">I think it&#x27;s a lovely place because it&#x27;s not far from the sea,</span><br><span class="line">and quite a few tourists visit it.</span><br></pre></td></tr></table></figure>
-
-<p>每轮只增加一个信息单元，通常扩展到三个层次即可。这个过程同时训练了三件事：</p>
-<ol>
-<li>在不重新构思全部内容的情况下继续说话；</li>
-<li>将短句自然连接成长句；</li>
-<li>通过重复降低提取词汇和句型的负担。</li>
-</ol>
-<h3 id="用-Listen、Repeat、Use-激活词汇"><a href="#用-Listen、Repeat、Use-激活词汇" class="headerlink" title="用 Listen、Repeat、Use 激活词汇"></a>用 Listen、Repeat、Use 激活词汇</h3><p>认识一个单词，不代表能在对话中使用它。阅读和听力属于输入能力，口语则要求在有限时间内主动提取语言。</p>
-<p>视频给出的词汇练习循环很简单：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Listen → Repeat → Use</span><br></pre></td></tr></table></figure>
-
-<p>具体可以这样执行：</p>
-<ol>
-<li>从视频、播客或真实对话中听到一个表达；</li>
-<li>模仿语音、重音和上下文，完整重复；</li>
-<li>立即用自己的经历造两到三个句子；</li>
-<li>记录表达，并在之后定期复习；</li>
-<li>在新的话题中再次使用。</li>
-</ol>
-<p>词汇应该在语境中学习，并覆盖不同话题。只背孤立的中文释义，很难建立搭配、语气和使用场景。</p>
-<h2 id="路径二：集中提高考试技巧"><a href="#路径二：集中提高考试技巧" class="headerlink" title="路径二：集中提高考试技巧"></a>路径二：集中提高考试技巧</h2><p>如果已经处于 Band 6 的顶部，继续扩大语言能力当然有帮助，但更高效的做法是系统掌握考试规则。</p>
-<h3 id="理解三个部分的任务差异"><a href="#理解三个部分的任务差异" class="headerlink" title="理解三个部分的任务差异"></a>理解三个部分的任务差异</h3><table>
-<thead>
-<tr>
-<th>部分</th>
-<th>核心任务</th>
-<th>常见问题</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>Part 1</td>
-<td>对个人和熟悉话题作出自然回答</td>
-<td>回答过短，或把简单问题讲成演讲</td>
-</tr>
-<tr>
-<td>Part 2</td>
-<td>根据题卡连续表达一到两分钟</td>
-<td>故事过于复杂，时态失控，没有计时训练</td>
-</tr>
-<tr>
-<td>Part 3</td>
-<td>讨论抽象问题并展开观点</td>
-<td>只有结论，没有原因、例子、比较或结果</td>
-</tr>
-</tbody></table>
-<p>IELTS Speaking 不是知识竞赛。遇到建筑、科学或历史等陌生话题时，不需要给出专家观点。考官评估的是能否用英语清楚表达和发展想法。</p>
-<h3 id="使用官方材料建立正确认知"><a href="#使用官方材料建立正确认知" class="headerlink" title="使用官方材料建立正确认知"></a>使用官方材料建立正确认知</h3><p>应优先完成以下练习：</p>
-<ol>
-<li>阅读官方考试格式和评分标准；</li>
-<li>使用官方样题了解问题类型；</li>
-<li>完成一次严格计时的完整模拟；</li>
-<li>分别练习 Part 1、Part 2 和 Part 3；</li>
-<li>回听录音，定位停顿、重复、语法失控和发音问题；</li>
-<li>根据反馈决定下一阶段练什么。</li>
-</ol>
-<p>模拟考试的价值不是得到一个模糊的预估分，而是判断问题来自语言能力、考试技巧，还是两者的组合。</p>
-<h2 id="官方标准中的-Band-6-与-Band-7"><a href="#官方标准中的-Band-6-与-Band-7" class="headerlink" title="官方标准中的 Band 6 与 Band 7"></a>官方标准中的 Band 6 与 Band 7</h2><p>IELTS Speaking 从四个维度评分，每项权重相同，都是 25%：流利度与连贯性、词汇资源、语法范围与准确性、发音。[cite:3][cite:4]</p>
-<table>
-<thead>
-<tr>
-<th>评分维度</th>
-<th>Band 6 的典型表现</th>
-<th>Band 7 的关键提升</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>流利度与连贯性</td>
-<td>愿意持续表达，但重复、自我修正或停顿有时影响连贯</td>
-<td>能较轻松地持续表达，并灵活使用连接和话语标记</td>
-</tr>
-<tr>
-<td>词汇资源</td>
-<td>词汇足以展开话题，也能改述，但存在不恰当用词</td>
-<td>能灵活讨论不同话题，并较自然地使用部分习语和搭配</td>
-</tr>
-<tr>
-<td>语法范围与准确性</td>
-<td>能混合简单和复杂结构，但灵活性有限、错误较多</td>
-<td>经常使用复杂结构，整体控制较好，仍允许出现少量错误</td>
-</tr>
-<tr>
-<td>发音</td>
-<td>大体可以听懂，但语音特征控制不稳定</td>
-<td>整体容易理解，能够较稳定地运用重音、节奏和语调</td>
-</tr>
-</tbody></table>
-<p>这个对比说明，Band 7 并不要求完美：</p>
-<ul>
-<li>仍然可以出现停顿；</li>
-<li>仍然可以犯语法错误；</li>
-<li>仍然可能读错个别单词；</li>
-<li>不需要每句话都使用复杂词汇。</li>
-</ul>
-<p>真正的差异是更强的<strong>持续表达、灵活运用和整体控制</strong>。因此，刻意塞入生僻词、背诵长答案或强行使用复杂句，未必能够提高成绩，反而可能损害自然度和准确性。</p>
-<h2 id="一套可执行的自测方法"><a href="#一套可执行的自测方法" class="headerlink" title="一套可执行的自测方法"></a>一套可执行的自测方法</h2><p>先录制三段回答：</p>
-<ol>
-<li>Part 1：回答一个熟悉话题，持续约 20 秒；</li>
-<li>Part 2：准备一分钟后，连续表达一到两分钟；</li>
-<li>Part 3：对一个抽象问题给出观点、原因和例子。</li>
-</ol>
-<p>回听时不要只问“听起来好不好”，而要逐项记录：</p>
-<ul>
-<li>是否因为想词或组织语法而频繁停顿；</li>
-<li>是否能够换一种方式解释不会的词；</li>
-<li>是否只会使用简单句；</li>
-<li>错误是否反复出现在同一种结构中；</li>
-<li>发音是否影响理解；</li>
-<li>是否真正回答并展开了问题；</li>
-<li>是否熟悉三个部分的节奏。</li>
-</ul>
-<p>如果大部分问题发生在语言生成过程中，应先走“通用英语”路径；如果日常对话比较流畅，但考试中经常答非所问、时间失控或无法展开，则应优先走“考试技巧”路径。</p>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>从雅思口语 6 分到 7 分，最重要的不是找到更多资料，而是做出正确诊断。</p>
-<p>处在 Band 6 底部时，应暂时放下刷题，通过规律学习、真实输入、重复模仿、主动使用和互动交流提升整体口语能力。处在 Band 6 顶部时，则应集中理解考试结构，进行限时模拟，并针对三个部分练习不同的回答策略。</p>
-<p>分数只是结果。真正需要提升的是四项可观察的能力：能否持续表达，能否灵活选词，能否较准确地使用多样句型，以及能否让对方轻松听懂。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.bilibili.com/video/BV1fK421C7yr/?p=54">Bilibili：IELTS Speaking from 6 to 7，第 54 集</a></p>
-<p>[cite:2] <a href="https://www.youtube.com/watch?v=DUbkdsSK6kk">English Speaking Success：IELTS Speaking from 6 to 7: Why you are stuck at Band 6</a></p>
-<p>[cite:3] <a href="https://ielts.org/news-and-insights/differences-between-ielts-6-and-7-for-productive-skills">IELTS：Differences between IELTS 6 and 7 for productive skills</a></p>
-<p>[cite:4] <a href="https://takeielts.britishcouncil.org/results/how-is-ielts-assessed">British Council：IELTS Assessment Criteria &amp; Band Score Descriptors</a></p>
-]]></content>
-      <categories>
-        <category>english-learning</category>
-      </categories>
-      <tags>
-        <tag>IELTS</tag>
-        <tag>雅思口语</tag>
-        <tag>英语学习</tag>
       </tags>
   </entry>
   <entry>
@@ -4803,6 +4543,265 @@
         <tag>雅思口语</tag>
         <tag>英语学习</tag>
         <tag>News</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>软件开发流程</title>
+    <url>/2016/10/15/%E8%BD%AF%E4%BB%B6%E5%BC%80%E5%8F%91%E6%B5%81%E7%A8%8B/</url>
+    <content><![CDATA[<p><em><strong>参考自<a href="http://baike.baidu.com/link?url=cD6VLiJSqMkCLSe-7X6yB5oapMb5aD3_Vgh0PsVGkTaE8pd5rvKXUGEfKpIkZB_xnZyZ1z7Zb9WW5wwnO5mMrCaHgDhu-Nl-k8IQuNeXxyIVEhCHNrxNyrk-84CnGqU44iLJa4F3Vswkm6aYCAYK5a">百度百科</a></strong></em></p>
+<h2 id="需求分析"><a href="#需求分析" class="headerlink" title="需求分析"></a>需求分析</h2><ol>
+<li>了解需求</li>
+<li>大功能</li>
+<li>小功能</li>
+<li>用户群体</li>
+</ol>
+<h2 id="系统设计"><a href="#系统设计" class="headerlink" title="系统设计"></a>系统设计</h2><ol>
+<li>基本处理流程</li>
+<li>系统组织结构</li>
+<li>模块划分</li>
+<li>功能分配</li>
+<li>接口设计</li>
+<li>运行设计</li>
+<li>数据结构设计</li>
+<li>出错处理设计</li>
+</ol>
+<h2 id="详细设计"><a href="#详细设计" class="headerlink" title="详细设计"></a>详细设计</h2><ol>
+<li>算法</li>
+<li>数据结构</li>
+<li>类的层次结构及调用关系</li>
+</ol>
+<blockquote>
+<p>PS: 应当足够详细，能够根据详细设计进行编码</p>
+</blockquote>
+<h2 id="编码"><a href="#编码" class="headerlink" title="编码"></a>编码</h2><ul>
+<li>实现各模块功能</li>
+</ul>
+<blockquote>
+<p>PS: 通常占软件开发1&#x2F;3的时间</p>
+</blockquote>
+<h2 id="测试"><a href="#测试" class="headerlink" title="测试"></a>测试</h2><ol>
+<li>按照执行方：内部测试&#x2F;外部测试</li>
+<li>按照测试范围： 模块测试&#x2F;整体联调</li>
+<li>按照条件： 正常操作情况测试&#x2F;异常操作情况测试</li>
+<li>按照测试输入范围： 全覆盖测试&#x2F;抽样测试</li>
+</ol>
+<blockquote>
+<p>PS: 测试同样是项目研发中一个相当重要步骤</p>
+</blockquote>
+<h2 id="软件交付"><a href="#软件交付" class="headerlink" title="软件交付"></a>软件交付</h2><ol>
+<li>目标程序</li>
+<li>数据字典</li>
+<li>《用户使用指南》</li>
+<li>需求报告</li>
+<li>设计报告</li>
+<li>测试报告</li>
+</ol>
+<h2 id="验收"><a href="#验收" class="headerlink" title="验收"></a>验收</h2><h2 id="维护"><a href="#维护" class="headerlink" title="维护"></a>维护</h2><ul>
+<li>需求&#x2F;环境变化 –&gt; 全部&#x2F;部分修改</li>
+</ul>
+]]></content>
+      <categories>
+        <category>mobile development</category>
+      </categories>
+      <tags>
+        <tag>软件开发</tag>
+        <tag>流程</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>雅思口语从 6 分到 7 分：先判断你卡在哪里</title>
+    <url>/2026/11/01/%E9%9B%85%E6%80%9D%E5%8F%A3%E8%AF%AD%E4%BB%8E6%E5%88%86%E5%88%B07%E5%88%86/</url>
+    <content><![CDATA[<p>有些考生第一次拿到雅思口语 6.5，一个月后再考变成 6，再过一段时间还是 6.5。投入了更多时间，成绩却始终没有突破。</p>
+<p>问题可能不是“不够努力”，而是没有判断清楚自己究竟卡在哪里。</p>
+<p>Keith 在 <strong>IELTS Speaking from 6 to 7: Why you are stuck at Band 6</strong> 中提出了一个很实用的诊断模型：雅思分数不是几个孤立的点，而是一个个有宽度的区间。同样拿到 6 分的两个人，真实水平可能处在这个区间的两端，需要采用完全不同的学习策略。[cite:1][cite:2]</p>
+<span id="more"></span>
+
+<h2 id="分数是区间，不是一个点"><a href="#分数是区间，不是一个点" class="headerlink" title="分数是区间，不是一个点"></a>分数是区间，不是一个点</h2><p>很多人会把雅思分数理解成一条刻度线：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">6.0 -------- 7.0 -------- 8.0</span><br></pre></td></tr></table></figure>
+
+<p>仿佛从 6 分到 7 分，只需要沿着这条线前进一步。但实际情况更接近三个相邻的区间：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">|------ Band 6 ------|------ Band 7 ------|------ Band 8 ------|</span><br></pre></td></tr></table></figure>
+
+<p>一个人可能刚刚进入 Band 6，另一个人可能已经接近 Band 7。两个人的成绩单都写着 6，但提分距离完全不同。</p>
+<ul>
+<li><strong>Band 6 区间底部</strong>：核心问题通常是实际口语能力不足。</li>
+<li><strong>Band 6 区间顶部</strong>：语言能力可能已经接近要求，主要问题更可能是考试认知、答题方法或练习不足。</li>
+</ul>
+<p>因此，“怎样从 6 分提高到 7 分”并没有一个适用于所有人的答案。第一步不是背更多单词，而是先确定自己的位置。</p>
+<h2 id="判断自己属于哪一种情况"><a href="#判断自己属于哪一种情况" class="headerlink" title="判断自己属于哪一种情况"></a>判断自己属于哪一种情况</h2><h3 id="情况一：语言能力还没有达到要求"><a href="#情况一：语言能力还没有达到要求" class="headerlink" title="情况一：语言能力还没有达到要求"></a>情况一：语言能力还没有达到要求</h3><p>如果经常提出下面的问题，通常说明基础语言能力仍是主要瓶颈：</p>
+<ul>
+<li>这个答案应该使用哪一种时态？</li>
+<li>这里应该使用哪个介词？</li>
+<li>我知道这个词，但说话时总是想不起来。</li>
+<li>一开口就要先在脑中翻译中文。</li>
+<li>换一个不熟悉的话题就无法持续表达。</li>
+</ul>
+<p>这类考生即使反复刷雅思题，也可能只是在重复暴露同一个问题：语法、词汇和表达还没有转化为自动化的口语能力。</p>
+<h3 id="情况二：应试技巧限制了真实水平"><a href="#情况二：应试技巧限制了真实水平" class="headerlink" title="情况二：应试技巧限制了真实水平"></a>情况二：应试技巧限制了真实水平</h3><p>如果更关心下面的问题，说明可能已经接近 Band 7，但还不够熟悉考试：</p>
+<ul>
+<li>为什么考官总是打断我？</li>
+<li>为什么考官不让我继续说？</li>
+<li>Part 2 只说了一分钟怎么办？</li>
+<li>Part 1 应该说多长？</li>
+<li>Part 3 怎样展开观点？</li>
+</ul>
+<p>考官打断回答不一定意味着表现不好，也可能只是需要控制考试节奏。Part 2 没有说满两分钟，则说明对题卡组织和计时练习还不熟悉。</p>
+<p>这类考生仍然需要提升语言，但复习重点应该更多地转向考试结构、限时表达和模拟练习。</p>
+<h2 id="路径一：先提高真实口语能力"><a href="#路径一：先提高真实口语能力" class="headerlink" title="路径一：先提高真实口语能力"></a>路径一：先提高真实口语能力</h2><p>如果处在 Band 6 的底部，Keith 给出的建议非常直接：<strong>暂时停止刷雅思题，用大约两个月学习通用英语。</strong></p>
+<p>这不是停止学习，而是暂时离开分数压力，把注意力重新放回英语本身。只练雅思题，就像足球运动员只练射门，却不练传球、带球、跑位和临场反应。熟悉题目不等于真正提高了交流能力。</p>
+<h3 id="减少工具，而不是不断收集工具"><a href="#减少工具，而不是不断收集工具" class="headerlink" title="减少工具，而不是不断收集工具"></a>减少工具，而不是不断收集工具</h3><p>常见误区是同时使用十几本书、多个网站和大量 App，最后时间都花在寻找资源、切换平台和比较课程上。</p>
+<p>更有效的做法是只保留一两个主要工具：</p>
+<ul>
+<li>一本系统语法书；</li>
+<li>一本按主题组织的词汇书；</li>
+<li>一个带字幕、查词和生词收藏功能的视频工具；</li>
+<li>一个稳定的口语练习渠道。</li>
+</ul>
+<p>视频中推荐的具体应用可能随着时间变化，但选择工具的原则没有变：它应该让人能够在真实语境中听到表达、理解含义、保存内容并立即练习，而不是不断把注意力带到新的推荐页面。</p>
+<h3 id="用固定线索建立学习习惯"><a href="#用固定线索建立学习习惯" class="headerlink" title="用固定线索建立学习习惯"></a>用固定线索建立学习习惯</h3><p>学习习惯需要一个清晰的触发线索，可以是时间，也可以是地点：</p>
+<ul>
+<li>每天早餐后练习 30 分钟；</li>
+<li>每天下班到家后立即开始；</li>
+<li>坐到固定书桌前，就只做英语练习。</li>
+</ul>
+<p>重点不在于某一天学了多久，而在于能否稳定重复。语言能力来自长期积累，规律、耐心和持续性比偶尔进行一次长时间突击更重要。</p>
+<p>同时，学习内容应该尽量与个人兴趣相关。喜欢科技、电影或旅行，就围绕这些内容听、读和表达。越愿意主动接触，练习越容易持续。</p>
+<h3 id="用“冰箱练习法”提高流利度"><a href="#用“冰箱练习法”提高流利度" class="headerlink" title="用“冰箱练习法”提高流利度"></a>用“冰箱练习法”提高流利度</h3><p>视频介绍了一种来自记忆游戏的练习方法，可以称为 <strong>Fridge Technique</strong>。</p>
+<p>传统游戏会不断重复并增加冰箱里的物品：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">In my fridge, there is a bottle of milk.</span><br><span class="line"></span><br><span class="line">In my fridge, there is a bottle of milk and a slice of cheese.</span><br><span class="line"></span><br><span class="line">In my fridge, there is a bottle of milk, a slice of cheese and some mustard.</span><br></pre></td></tr></table></figure>
+
+<p>口语练习也可以采用相同方式：每次重复已有句子，再增加一个新的短语或从句。</p>
+<p>例如，回答 <code>Where are you from?</code>：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">I&#x27;m from Manchester.</span><br><span class="line"></span><br><span class="line">I&#x27;m from Manchester, which is in the north of England.</span><br><span class="line"></span><br><span class="line">I&#x27;m from Manchester, which is in the north of England,</span><br><span class="line">a beautiful part of the country, by the way.</span><br></pre></td></tr></table></figure>
+
+<p>回答 <code>What do you like about your hometown?</code>：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">I think it&#x27;s a lovely place.</span><br><span class="line"></span><br><span class="line">I think it&#x27;s a lovely place because it&#x27;s not far from the sea.</span><br><span class="line"></span><br><span class="line">I think it&#x27;s a lovely place because it&#x27;s not far from the sea,</span><br><span class="line">and quite a few tourists visit it.</span><br></pre></td></tr></table></figure>
+
+<p>每轮只增加一个信息单元，通常扩展到三个层次即可。这个过程同时训练了三件事：</p>
+<ol>
+<li>在不重新构思全部内容的情况下继续说话；</li>
+<li>将短句自然连接成长句；</li>
+<li>通过重复降低提取词汇和句型的负担。</li>
+</ol>
+<h3 id="用-Listen、Repeat、Use-激活词汇"><a href="#用-Listen、Repeat、Use-激活词汇" class="headerlink" title="用 Listen、Repeat、Use 激活词汇"></a>用 Listen、Repeat、Use 激活词汇</h3><p>认识一个单词，不代表能在对话中使用它。阅读和听力属于输入能力，口语则要求在有限时间内主动提取语言。</p>
+<p>视频给出的词汇练习循环很简单：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Listen → Repeat → Use</span><br></pre></td></tr></table></figure>
+
+<p>具体可以这样执行：</p>
+<ol>
+<li>从视频、播客或真实对话中听到一个表达；</li>
+<li>模仿语音、重音和上下文，完整重复；</li>
+<li>立即用自己的经历造两到三个句子；</li>
+<li>记录表达，并在之后定期复习；</li>
+<li>在新的话题中再次使用。</li>
+</ol>
+<p>词汇应该在语境中学习，并覆盖不同话题。只背孤立的中文释义，很难建立搭配、语气和使用场景。</p>
+<h2 id="路径二：集中提高考试技巧"><a href="#路径二：集中提高考试技巧" class="headerlink" title="路径二：集中提高考试技巧"></a>路径二：集中提高考试技巧</h2><p>如果已经处于 Band 6 的顶部，继续扩大语言能力当然有帮助，但更高效的做法是系统掌握考试规则。</p>
+<h3 id="理解三个部分的任务差异"><a href="#理解三个部分的任务差异" class="headerlink" title="理解三个部分的任务差异"></a>理解三个部分的任务差异</h3><table>
+<thead>
+<tr>
+<th>部分</th>
+<th>核心任务</th>
+<th>常见问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Part 1</td>
+<td>对个人和熟悉话题作出自然回答</td>
+<td>回答过短，或把简单问题讲成演讲</td>
+</tr>
+<tr>
+<td>Part 2</td>
+<td>根据题卡连续表达一到两分钟</td>
+<td>故事过于复杂，时态失控，没有计时训练</td>
+</tr>
+<tr>
+<td>Part 3</td>
+<td>讨论抽象问题并展开观点</td>
+<td>只有结论，没有原因、例子、比较或结果</td>
+</tr>
+</tbody></table>
+<p>IELTS Speaking 不是知识竞赛。遇到建筑、科学或历史等陌生话题时，不需要给出专家观点。考官评估的是能否用英语清楚表达和发展想法。</p>
+<h3 id="使用官方材料建立正确认知"><a href="#使用官方材料建立正确认知" class="headerlink" title="使用官方材料建立正确认知"></a>使用官方材料建立正确认知</h3><p>应优先完成以下练习：</p>
+<ol>
+<li>阅读官方考试格式和评分标准；</li>
+<li>使用官方样题了解问题类型；</li>
+<li>完成一次严格计时的完整模拟；</li>
+<li>分别练习 Part 1、Part 2 和 Part 3；</li>
+<li>回听录音，定位停顿、重复、语法失控和发音问题；</li>
+<li>根据反馈决定下一阶段练什么。</li>
+</ol>
+<p>模拟考试的价值不是得到一个模糊的预估分，而是判断问题来自语言能力、考试技巧，还是两者的组合。</p>
+<h2 id="官方标准中的-Band-6-与-Band-7"><a href="#官方标准中的-Band-6-与-Band-7" class="headerlink" title="官方标准中的 Band 6 与 Band 7"></a>官方标准中的 Band 6 与 Band 7</h2><p>IELTS Speaking 从四个维度评分，每项权重相同，都是 25%：流利度与连贯性、词汇资源、语法范围与准确性、发音。[cite:3][cite:4]</p>
+<table>
+<thead>
+<tr>
+<th>评分维度</th>
+<th>Band 6 的典型表现</th>
+<th>Band 7 的关键提升</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>流利度与连贯性</td>
+<td>愿意持续表达，但重复、自我修正或停顿有时影响连贯</td>
+<td>能较轻松地持续表达，并灵活使用连接和话语标记</td>
+</tr>
+<tr>
+<td>词汇资源</td>
+<td>词汇足以展开话题，也能改述，但存在不恰当用词</td>
+<td>能灵活讨论不同话题，并较自然地使用部分习语和搭配</td>
+</tr>
+<tr>
+<td>语法范围与准确性</td>
+<td>能混合简单和复杂结构，但灵活性有限、错误较多</td>
+<td>经常使用复杂结构，整体控制较好，仍允许出现少量错误</td>
+</tr>
+<tr>
+<td>发音</td>
+<td>大体可以听懂，但语音特征控制不稳定</td>
+<td>整体容易理解，能够较稳定地运用重音、节奏和语调</td>
+</tr>
+</tbody></table>
+<p>这个对比说明，Band 7 并不要求完美：</p>
+<ul>
+<li>仍然可以出现停顿；</li>
+<li>仍然可以犯语法错误；</li>
+<li>仍然可能读错个别单词；</li>
+<li>不需要每句话都使用复杂词汇。</li>
+</ul>
+<p>真正的差异是更强的<strong>持续表达、灵活运用和整体控制</strong>。因此，刻意塞入生僻词、背诵长答案或强行使用复杂句，未必能够提高成绩，反而可能损害自然度和准确性。</p>
+<h2 id="一套可执行的自测方法"><a href="#一套可执行的自测方法" class="headerlink" title="一套可执行的自测方法"></a>一套可执行的自测方法</h2><p>先录制三段回答：</p>
+<ol>
+<li>Part 1：回答一个熟悉话题，持续约 20 秒；</li>
+<li>Part 2：准备一分钟后，连续表达一到两分钟；</li>
+<li>Part 3：对一个抽象问题给出观点、原因和例子。</li>
+</ol>
+<p>回听时不要只问“听起来好不好”，而要逐项记录：</p>
+<ul>
+<li>是否因为想词或组织语法而频繁停顿；</li>
+<li>是否能够换一种方式解释不会的词；</li>
+<li>是否只会使用简单句；</li>
+<li>错误是否反复出现在同一种结构中；</li>
+<li>发音是否影响理解；</li>
+<li>是否真正回答并展开了问题；</li>
+<li>是否熟悉三个部分的节奏。</li>
+</ul>
+<p>如果大部分问题发生在语言生成过程中，应先走“通用英语”路径；如果日常对话比较流畅，但考试中经常答非所问、时间失控或无法展开，则应优先走“考试技巧”路径。</p>
+<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>从雅思口语 6 分到 7 分，最重要的不是找到更多资料，而是做出正确诊断。</p>
+<p>处在 Band 6 底部时，应暂时放下刷题，通过规律学习、真实输入、重复模仿、主动使用和互动交流提升整体口语能力。处在 Band 6 顶部时，则应集中理解考试结构，进行限时模拟，并针对三个部分练习不同的回答策略。</p>
+<p>分数只是结果。真正需要提升的是四项可观察的能力：能否持续表达，能否灵活选词，能否较准确地使用多样句型，以及能否让对方轻松听懂。</p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.bilibili.com/video/BV1fK421C7yr/?p=54">Bilibili：IELTS Speaking from 6 to 7，第 54 集</a></p>
+<p>[cite:2] <a href="https://www.youtube.com/watch?v=DUbkdsSK6kk">English Speaking Success：IELTS Speaking from 6 to 7: Why you are stuck at Band 6</a></p>
+<p>[cite:3] <a href="https://ielts.org/news-and-insights/differences-between-ielts-6-and-7-for-productive-skills">IELTS：Differences between IELTS 6 and 7 for productive skills</a></p>
+<p>[cite:4] <a href="https://takeielts.britishcouncil.org/results/how-is-ielts-assessed">British Council：IELTS Assessment Criteria &amp; Band Score Descriptors</a></p>
+]]></content>
+      <categories>
+        <category>english-learning</category>
+      </categories>
+      <tags>
+        <tag>IELTS</tag>
+        <tag>雅思口语</tag>
+        <tag>英语学习</tag>
       </tags>
   </entry>
   <entry>
