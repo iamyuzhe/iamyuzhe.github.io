@@ -20,15 +20,15 @@
 
 <script class="next-config" data-name="main" type="application/json">{"hostname":"iamyuzhe.github.io","root":"/","images":"/images","scheme":"Muse","darkmode":true,"version":"8.29.1","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":true,"style":null,"show_result":true},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false,"trigger":"auto"}}</script><script src="/js/config.js" defer></script>
 
-    <meta name="description" content="根据陈博士的课程，整理 DeepSeek V4 的关键架构、华为昇腾上的 vLLM-Ascend 部署流程、性能验证方法，以及将本地模型接入 Claude Code 的完整思路。">
+    <meta name="description" content="整理 DeepSeek V4 的关键架构、华为昇腾上的 vLLM-Ascend 部署流程、性能验证方法，以及将本地模型接入 Claude Code 的完整思路。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="在华为昇腾上部署 DeepSeek V4，并接入本地 Claude Code">
 <meta property="og:url" content="https://iamyuzhe.github.io/2026/11/02/%E5%9C%A8%E5%8D%8E%E4%B8%BA%E6%98%87%E8%85%BE%E4%B8%8A%E9%83%A8%E7%BD%B2DeepSeek-V4%E5%B9%B6%E6%8E%A5%E5%85%A5Claude-Code/index.html">
 <meta property="og:site_name" content="Andrew 的个人博客">
-<meta property="og:description" content="根据陈博士的课程，整理 DeepSeek V4 的关键架构、华为昇腾上的 vLLM-Ascend 部署流程、性能验证方法，以及将本地模型接入 Claude Code 的完整思路。">
+<meta property="og:description" content="整理 DeepSeek V4 的关键架构、华为昇腾上的 vLLM-Ascend 部署流程、性能验证方法，以及将本地模型接入 Claude Code 的完整思路。">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-11-02T11:12:00.000Z">
-<meta property="article:modified_time" content="2026-11-07T02:40:59.834Z">
+<meta property="article:modified_time" content="2026-12-09T05:17:54.898Z">
 <meta property="article:author" content="Andrew Yu">
 <meta property="article:tag" content="Claude Code">
 <meta property="article:tag" content="DeepSeek">
@@ -159,7 +159,7 @@
       <div class="sidebar-panel-container">
         <!--noindex-->
         <div class="post-toc-wrap sidebar-panel">
-            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E3%80%81%E4%B8%BA%E4%BB%80%E4%B9%88%E9%80%89%E6%8B%A9-DeepSeek-V4-%E5%81%9A-Coding-Agent"><span class="nav-number">1.</span> <span class="nav-text">一、为什么选择 DeepSeek V4 做 Coding Agent</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8C%E3%80%81%E9%95%BF%E4%B8%8A%E4%B8%8B%E6%96%87%E4%B8%BA%E4%BB%80%E4%B9%88%E9%A6%96%E5%85%88%E6%98%AF%E4%B8%80%E4%B8%AA%E6%98%BE%E5%AD%98%E9%97%AE%E9%A2%98"><span class="nav-number">2.</span> <span class="nav-text">二、长上下文为什么首先是一个显存问题</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%89%E3%80%81Prefix-Caching-%E8%A7%A3%E5%86%B3%E7%9A%84%E6%98%AF%E9%87%8D%E5%A4%8D%E8%BE%93%E5%85%A5"><span class="nav-number">3.</span> <span class="nav-text">三、Prefix Caching 解决的是重复输入</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9B%9B%E3%80%81%E6%98%87%E8%85%BE%E9%83%A8%E7%BD%B2%E4%B8%8D%E6%98%AF%E5%8F%AA%E5%AE%89%E8%A3%85%E4%B8%80%E4%B8%AA-Python-%E5%8C%85"><span class="nav-number">4.</span> <span class="nav-text">四、昇腾部署不是只安装一个 Python 包</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%94%E3%80%81%E9%83%A8%E7%BD%B2%E5%89%8D%E5%85%88%E5%AE%8C%E6%88%90%E7%8E%AF%E5%A2%83%E6%A3%80%E6%9F%A5"><span class="nav-number">5.</span> <span class="nav-text">五、部署前先完成环境检查</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AD%E3%80%81%E7%94%A8%E5%AE%98%E6%96%B9%E9%95%9C%E5%83%8F%E9%9A%94%E7%A6%BB%E6%8E%A8%E7%90%86%E7%8E%AF%E5%A2%83"><span class="nav-number">6.</span> <span class="nav-text">六、用官方镜像隔离推理环境</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%83%E3%80%81%E5%90%AF%E5%8A%A8-DeepSeek-V4-%E6%8E%A8%E7%90%86%E6%9C%8D%E5%8A%A1"><span class="nav-number">7.</span> <span class="nav-text">七、启动 DeepSeek V4 推理服务</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AB%E3%80%81%E4%B8%8D%E8%A6%81%E7%9C%8B%E5%88%B0%E7%AB%AF%E5%8F%A3%E7%9B%91%E5%90%AC%E5%B0%B1%E8%AE%A4%E4%B8%BA%E9%83%A8%E7%BD%B2%E6%88%90%E5%8A%9F"><span class="nav-number">8.</span> <span class="nav-text">八、不要看到端口监听就认为部署成功</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-%E8%BF%9B%E7%A8%8B%E5%81%A5%E5%BA%B7"><span class="nav-number">8.1.</span> <span class="nav-text">1. 进程健康</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-%E6%A8%A1%E5%9E%8B%E6%B3%A8%E5%86%8C"><span class="nav-number">8.2.</span> <span class="nav-text">2. 模型注册</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-%E5%9F%BA%E7%A1%80%E6%8E%A8%E7%90%86"><span class="nav-number">8.3.</span> <span class="nav-text">3. 基础推理</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-Agent-%E8%83%BD%E5%8A%9B"><span class="nav-number">8.4.</span> <span class="nav-text">4. Agent 能力</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B9%9D%E3%80%81%E7%94%A8%E6%AD%A3%E7%A1%AE%E6%8C%87%E6%A0%87%E5%81%9A%E6%80%A7%E8%83%BD%E6%B5%8B%E8%AF%95"><span class="nav-number">9.</span> <span class="nav-text">九、用正确指标做性能测试</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8D%81%E3%80%81%E8%AF%BE%E7%A8%8B%E4%B8%BA%E4%BB%80%E4%B9%88%E4%BD%BF%E7%94%A8-CC-Switch"><span class="nav-number">10.</span> <span class="nav-text">十、课程为什么使用 CC-Switch</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8D%81%E4%B8%80%E3%80%81%E9%80%9A%E8%BF%87-CC-Switch-%E6%8E%A5%E5%85%A5-Claude-Code"><span class="nav-number">11.</span> <span class="nav-text">十一、通过 CC-Switch 接入 Claude Code</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8D%81%E4%BA%8C%E3%80%81%E6%8E%A5%E9%80%9A%E4%BB%A5%E5%90%8E%E4%BB%8D%E8%A6%81%E9%AA%8C%E8%AF%81-Agent-%E8%AF%AD%E4%B9%89"><span class="nav-number">12.</span> <span class="nav-text">十二、接通以后仍要验证 Agent 语义</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8D%81%E4%B8%89%E3%80%81%E7%94%9F%E4%BA%A7%E9%83%A8%E7%BD%B2%E9%9C%80%E8%A6%81%E8%A1%A5%E9%BD%90%E7%9A%84%E8%BE%B9%E7%95%8C"><span class="nav-number">13.</span> <span class="nav-text">十三、生产部署需要补齐的边界</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%80%BB%E7%BB%93"><span class="nav-number">14.</span> <span class="nav-text">总结</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="nav-number">15.</span> <span class="nav-text">参考资料</span></a></li></ol></div>
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E3%80%81%E4%B8%BA%E4%BB%80%E4%B9%88%E9%80%89%E6%8B%A9-DeepSeek-V4-%E5%81%9A-Coding-Agent"><span class="nav-number">1.</span> <span class="nav-text">一、为什么选择 DeepSeek V4 做 Coding Agent</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8C%E3%80%81%E9%95%BF%E4%B8%8A%E4%B8%8B%E6%96%87%E4%B8%BA%E4%BB%80%E4%B9%88%E9%A6%96%E5%85%88%E6%98%AF%E4%B8%80%E4%B8%AA%E6%98%BE%E5%AD%98%E9%97%AE%E9%A2%98"><span class="nav-number">2.</span> <span class="nav-text">二、长上下文为什么首先是一个显存问题</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%89%E3%80%81Prefix-Caching-%E8%A7%A3%E5%86%B3%E7%9A%84%E6%98%AF%E9%87%8D%E5%A4%8D%E8%BE%93%E5%85%A5"><span class="nav-number">3.</span> <span class="nav-text">三、Prefix Caching 解决的是重复输入</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9B%9B%E3%80%81%E6%98%87%E8%85%BE%E9%83%A8%E7%BD%B2%E4%B8%8D%E6%98%AF%E5%8F%AA%E5%AE%89%E8%A3%85%E4%B8%80%E4%B8%AA-Python-%E5%8C%85"><span class="nav-number">4.</span> <span class="nav-text">四、昇腾部署不是只安装一个 Python 包</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%94%E3%80%81%E9%83%A8%E7%BD%B2%E5%89%8D%E5%85%88%E5%AE%8C%E6%88%90%E7%8E%AF%E5%A2%83%E6%A3%80%E6%9F%A5"><span class="nav-number">5.</span> <span class="nav-text">五、部署前先完成环境检查</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AD%E3%80%81%E7%94%A8%E5%AE%98%E6%96%B9%E9%95%9C%E5%83%8F%E9%9A%94%E7%A6%BB%E6%8E%A8%E7%90%86%E7%8E%AF%E5%A2%83"><span class="nav-number">6.</span> <span class="nav-text">六、用官方镜像隔离推理环境</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%83%E3%80%81%E5%90%AF%E5%8A%A8-DeepSeek-V4-%E6%8E%A8%E7%90%86%E6%9C%8D%E5%8A%A1"><span class="nav-number">7.</span> <span class="nav-text">七、启动 DeepSeek V4 推理服务</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AB%E3%80%81%E4%B8%8D%E8%A6%81%E7%9C%8B%E5%88%B0%E7%AB%AF%E5%8F%A3%E7%9B%91%E5%90%AC%E5%B0%B1%E8%AE%A4%E4%B8%BA%E9%83%A8%E7%BD%B2%E6%88%90%E5%8A%9F"><span class="nav-number">8.</span> <span class="nav-text">八、不要看到端口监听就认为部署成功</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-%E8%BF%9B%E7%A8%8B%E5%81%A5%E5%BA%B7"><span class="nav-number">8.1.</span> <span class="nav-text">1. 进程健康</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-%E6%A8%A1%E5%9E%8B%E6%B3%A8%E5%86%8C"><span class="nav-number">8.2.</span> <span class="nav-text">2. 模型注册</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-%E5%9F%BA%E7%A1%80%E6%8E%A8%E7%90%86"><span class="nav-number">8.3.</span> <span class="nav-text">3. 基础推理</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-Agent-%E8%83%BD%E5%8A%9B"><span class="nav-number">8.4.</span> <span class="nav-text">4. Agent 能力</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B9%9D%E3%80%81%E7%94%A8%E6%AD%A3%E7%A1%AE%E6%8C%87%E6%A0%87%E5%81%9A%E6%80%A7%E8%83%BD%E6%B5%8B%E8%AF%95"><span class="nav-number">9.</span> <span class="nav-text">九、用正确指标做性能测试</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8D%81%E3%80%81%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81-CC-Switch-%E8%BD%AC%E6%8D%A2%E6%8E%A5%E5%8F%A3"><span class="nav-number">10.</span> <span class="nav-text">十、为什么需要 CC-Switch 转换接口</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8D%81%E4%B8%80%E3%80%81%E9%80%9A%E8%BF%87-CC-Switch-%E6%8E%A5%E5%85%A5-Claude-Code"><span class="nav-number">11.</span> <span class="nav-text">十一、通过 CC-Switch 接入 Claude Code</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8D%81%E4%BA%8C%E3%80%81%E6%8E%A5%E9%80%9A%E4%BB%A5%E5%90%8E%E4%BB%8D%E8%A6%81%E9%AA%8C%E8%AF%81-Agent-%E8%AF%AD%E4%B9%89"><span class="nav-number">12.</span> <span class="nav-text">十二、接通以后仍要验证 Agent 语义</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8D%81%E4%B8%89%E3%80%81%E7%94%9F%E4%BA%A7%E9%83%A8%E7%BD%B2%E9%9C%80%E8%A6%81%E8%A1%A5%E9%BD%90%E7%9A%84%E8%BE%B9%E7%95%8C"><span class="nav-number">13.</span> <span class="nav-text">十三、生产部署需要补齐的边界</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%80%BB%E7%BB%93"><span class="nav-number">14.</span> <span class="nav-text">总结</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="nav-number">15.</span> <span class="nav-text">参考资料</span></a></li></ol></div>
         </div>
         <!--/noindex-->
 
@@ -231,7 +231,7 @@
 
     <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
       <meta itemprop="name" content="在华为昇腾上部署 DeepSeek V4，并接入本地 Claude Code | Andrew 的个人博客">
-      <meta itemprop="description" content="根据陈博士的课程，整理 DeepSeek V4 的关键架构、华为昇腾上的 vLLM-Ascend 部署流程、性能验证方法，以及将本地模型接入 Claude Code 的完整思路。">
+      <meta itemprop="description" content="整理 DeepSeek V4 的关键架构、华为昇腾上的 vLLM-Ascend 部署流程、性能验证方法，以及将本地模型接入 Claude Code 的完整思路。">
     </span>
       <header class="post-header">
         <h1 class="post-title" itemprop="name headline">
@@ -269,7 +269,7 @@
 
 </div>
 
-            <div class="post-description">根据陈博士的课程，整理 DeepSeek V4 的关键架构、华为昇腾上的 vLLM-Ascend 部署流程、性能验证方法，以及将本地模型接入 Claude Code 的完整思路。</div>
+            <div class="post-description">整理 DeepSeek V4 的关键架构、华为昇腾上的 vLLM-Ascend 部署流程、性能验证方法，以及将本地模型接入 Claude Code 的完整思路。</div>
         </div>
       </header>
 
@@ -280,7 +280,7 @@
 <p>这时，问题就从“怎样调用一个模型”变成了：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">怎样在自有算力上运行模型</span><br><span class="line">    ↓</span><br><span class="line">怎样把模型封装成稳定的推理服务</span><br><span class="line">    ↓</span><br><span class="line">怎样让 Claude Code 使用这个服务</span><br></pre></td></tr></table></figure>
 
-<p>这篇文章整理自陈博士的课程 <strong>《在华为昇腾算力平台上部署 DeepSeek 模型，并连通本地 Claude Code》</strong>。课程先解释 DeepSeek V4 的 Agent、注意力和缓存设计，再通过 <code>vLLM-Ascend</code> 完成部署与压测，最后把服务接入 Claude Code。[cite:1]</p>
+<p>本文先解释 DeepSeek V4 的 Agent、注意力和缓存设计，再梳理通过 <code>vLLM-Ascend</code> 完成部署与压测的方法，最后介绍如何把服务接入 Claude Code。</p>
 <span id="more"></span>
 
 <h2 id="一、为什么选择-DeepSeek-V4-做-Coding-Agent"><a href="#一、为什么选择-DeepSeek-V4-做-Coding-Agent" class="headerlink" title="一、为什么选择 DeepSeek V4 做 Coding Agent"></a>一、为什么选择 DeepSeek V4 做 Coding Agent</h2><p>DeepSeek V4 不只是一次通用能力升级。官方说明中专门提到，它针对 Claude Code、OpenClaw、OpenCode 和 CodeBuddy 等 Agent 产品进行了适配，在代码与文档生成任务上提升明显。[cite:2]</p>
@@ -311,7 +311,7 @@
 </tr>
 </tbody></table>
 <p>私有部署并不意味着一定要选择参数最大的模型。团队更应该根据硬件容量、并发、首 Token 延迟和任务难度选择版本。</p>
-<h2 id="二、长上下文为什么首先是一个显存问题"><a href="#二、长上下文为什么首先是一个显存问题" class="headerlink" title="二、长上下文为什么首先是一个显存问题"></a>二、长上下文为什么首先是一个显存问题</h2><p>课程用 Attention 和 KV Cache 的计算过程解释了长上下文的成本。</p>
+<h2 id="二、长上下文为什么首先是一个显存问题"><a href="#二、长上下文为什么首先是一个显存问题" class="headerlink" title="二、长上下文为什么首先是一个显存问题"></a>二、长上下文为什么首先是一个显存问题</h2><p>Attention 和 KV Cache 的计算过程可以帮助理解长上下文的成本。</p>
 <p>自回归生成每个新 Token 时，模型都需要参考前面的上下文。如果重复计算所有历史 Token，代价会非常高。因此推理引擎会保存历史 Token 的 Key 和 Value，这就是 KV Cache。</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">模型权重：决定模型本身需要多少显存</span><br><span class="line">KV Cache：随上下文长度、并发和层数增长</span><br><span class="line">运行缓冲区：算子、通信和临时张量需要的空间</span><br></pre></td></tr></table></figure>
 
@@ -354,14 +354,14 @@
 </li>
 </ol>
 <p>以 Atlas 800I A2 为例，官方规格为 8 个昇腾 910 模组，并提供 8 × 64 GB 或 8 × 32 GB 片上内存配置，适合大模型推理和多卡并行。[cite:7]</p>
-<h2 id="六、用官方镜像隔离推理环境"><a href="#六、用官方镜像隔离推理环境" class="headerlink" title="六、用官方镜像隔离推理环境"></a>六、用官方镜像隔离推理环境</h2><p>课程选择 <code>vLLM-Ascend</code> 完成部署。标准流程是：</p>
+<h2 id="六、用官方镜像隔离推理环境"><a href="#六、用官方镜像隔离推理环境" class="headerlink" title="六、用官方镜像隔离推理环境"></a>六、用官方镜像隔离推理环境</h2><p>使用 <code>vLLM-Ascend</code> 部署时，标准流程是：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">拉取匹配硬件的镜像</span><br><span class="line">    ↓</span><br><span class="line">将 NPU 设备和驱动目录映射进容器</span><br><span class="line">    ↓</span><br><span class="line">挂载模型缓存目录</span><br><span class="line">    ↓</span><br><span class="line">在容器内验证 torch.npu</span><br><span class="line">    ↓</span><br><span class="line">启动 vllm serve</span><br></pre></td></tr></table></figure>
 
 <p>容器启动后应先验证环境，而不是直接加载大模型：</p>
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">npu-smi info</span><br><span class="line"></span><br><span class="line">python3 - &lt;&lt;<span class="string">&#x27;PY&#x27;</span></span><br><span class="line">import torch</span><br><span class="line">import vllm</span><br><span class="line">import vllm_ascend</span><br><span class="line"></span><br><span class="line">assert torch.npu.is_available()</span><br><span class="line"><span class="built_in">print</span>(<span class="string">&quot;vLLM Ascend environment: OK&quot;</span>)</span><br><span class="line">PY</span><br></pre></td></tr></table></figure>
 
 <p>vLLM-Ascend 官方快速开始同时给出了 A2、A3 和其他 Atlas 产品的设备映射方式。A3 采用双 DIE 设计，容器设备映射方式与 A2 不同，不能直接复制参数。[cite:5]</p>
-<h2 id="七、启动-DeepSeek-V4-推理服务"><a href="#七、启动-DeepSeek-V4-推理服务" class="headerlink" title="七、启动 DeepSeek V4 推理服务"></a>七、启动 DeepSeek V4 推理服务</h2><p>课程实际部署的是 <strong>DeepSeek-V4-Flash W8A8 MTP</strong> 量化模型。模型文件约 300 多 GB，运行在 8 张 64 GB NPU 上，并使用 <code>TP=8</code>。真正启动服务时，还需要根据模型和硬件设置并行度、上下文、显存利用率与量化方式。核心命令形态如下：</p>
+<h2 id="七、启动-DeepSeek-V4-推理服务"><a href="#七、启动-DeepSeek-V4-推理服务" class="headerlink" title="七、启动 DeepSeek V4 推理服务"></a>七、启动 DeepSeek V4 推理服务</h2><p>以 <strong>DeepSeek-V4-Flash W8A8 MTP</strong> 量化模型的部署案例为例：模型文件约 300 多 GB，运行在 8 张 64 GB NPU 上，并使用 <code>TP=8</code>。真正启动服务时，还需要根据模型和硬件设置并行度、上下文、显存利用率与量化方式。核心命令形态如下：</p>
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">vllm serve /path/to/DeepSeek-V4-Flash \</span><br><span class="line">  --host 0.0.0.0 \</span><br><span class="line">  --port 8000 \</span><br><span class="line">  --served-model-name DS \</span><br><span class="line">  --tensor-parallel-size 8 \</span><br><span class="line">  --enable-expert-parallel \</span><br><span class="line">  --quantization ascend \</span><br><span class="line">  --max-model-len 65536 \</span><br><span class="line">  --max-num-seqs 16 \</span><br><span class="line">  --gpu-memory-utilization 0.9</span><br></pre></td></tr></table></figure>
 
 <p>这些参数不能机械照抄：</p>
@@ -370,7 +370,7 @@
 <li><code>max-model-len</code> 越大，KV Cache 预留越多；</li>
 <li><code>max-num-batched-tokens</code> 控制一次调度可处理的 Token 总量；</li>
 <li><code>max-num-seqs</code> 决定可同时调度的序列规模；</li>
-<li><code>gpu-memory-utilization</code> 通常可从 <code>0.9</code> 开始，课程也讨论了提高到 <code>0.95</code>，但过高可能导致运行时 OOM；</li>
+<li><code>gpu-memory-utilization</code> 通常可从 <code>0.9</code> 开始，也可以按实际显存余量评估是否提高到 <code>0.95</code>，但过高可能导致运行时 OOM；</li>
 <li><code>block-size</code> 会影响 KV Cache 的分配粒度；</li>
 <li><code>speculative-config</code> 用于配置 MTP 等推测解码能力；</li>
 <li>MoE 模型通常需要专家并行优化；</li>
@@ -392,7 +392,7 @@
 <li>思考内容和最终答案是否正确分离；</li>
 <li>长任务是否持续输出流式事件。</li>
 </ul>
-<h2 id="九、用正确指标做性能测试"><a href="#九、用正确指标做性能测试" class="headerlink" title="九、用正确指标做性能测试"></a>九、用正确指标做性能测试</h2><p>课程使用 <code>vllm bench</code> 对服务进行测试。至少应该关注四类指标：</p>
+<h2 id="九、用正确指标做性能测试"><a href="#九、用正确指标做性能测试" class="headerlink" title="九、用正确指标做性能测试"></a>九、用正确指标做性能测试</h2><p>可以使用 <code>vllm bench</code> 对服务进行测试。至少应该关注四类指标：</p>
 <table>
 <thead>
 <tr>
@@ -419,12 +419,12 @@
 </tbody></table>
 <p>Coding Agent 更重视 TTFT 与长序列稳定性；批处理任务更重视总吞吐。单并发下的每秒 Token 数不能代表多人同时使用时的体验。</p>
 <p>压测还要固定输入长度、输出长度、并发、数据集和缓存状态。否则两组数字没有可比性。[cite:8]</p>
-<p>课程中的一次测试使用 100 个 Prompt，总耗时约 118 秒，吞吐约为 <code>0.84 requests/s</code> 和 <code>107 tokens/s</code>，平均 TTFT 约 <code>557 ms</code>，也就是约 <code>0.557</code> 秒。这组结果适合用来确认服务可运行，不能脱离输入长度、输出长度和并发配置与其他环境直接比较。</p>
-<h2 id="十、课程为什么使用-CC-Switch"><a href="#十、课程为什么使用-CC-Switch" class="headerlink" title="十、课程为什么使用 CC-Switch"></a>十、课程为什么使用 CC-Switch</h2><p>Claude Code 通过 <code>ANTHROPIC_BASE_URL</code> 连接自定义网关时，会调用 Anthropic Messages 接口：</p>
+<p>上述部署案例的一次测试使用 100 个 Prompt，总耗时约 118 秒，吞吐约为 <code>0.84 requests/s</code> 和 <code>107 tokens/s</code>，平均 TTFT 约 <code>557 ms</code>，也就是约 <code>0.557</code> 秒。这组结果适合用来确认服务可运行，不能脱离输入长度、输出长度和并发配置与其他环境直接比较。</p>
+<h2 id="十、为什么需要-CC-Switch-转换接口"><a href="#十、为什么需要-CC-Switch-转换接口" class="headerlink" title="十、为什么需要 CC-Switch 转换接口"></a>十、为什么需要 CC-Switch 转换接口</h2><p>Claude Code 通过 <code>ANTHROPIC_BASE_URL</code> 连接自定义网关时，会调用 Anthropic Messages 接口：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">POST /v1/messages</span><br><span class="line">POST /v1/messages/count_tokens  # 可选</span><br></pre></td></tr></table></figure>
 
 <p>它还依赖流式事件顺序、工具调用字段、<code>anthropic-version</code> 和部分能力头。如果服务只实现 <code>/v1/chat/completions</code>，即使它兼容 OpenAI SDK，也不能直接被 Claude Code 使用。[cite:6]</p>
-<p>课程部署时，vLLM-Ascend 服务暴露的是 OpenAI Chat Completions 接口。因此实际链路不是让 Claude Code 直连 8000 端口，而是在本地使用 <strong>CC-Switch</strong>：</p>
+<p>当 vLLM-Ascend 服务暴露的是 OpenAI Chat Completions 接口时，可以在本地使用 <strong>CC-Switch</strong> 转换接口，而不是让 Claude Code 直接连接该服务端口：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">Claude Code</span><br><span class="line">    ↓ Anthropic Messages</span><br><span class="line">本地 CC-Switch Router</span><br><span class="line">    ↓ 协议转换 + 模型名映射</span><br><span class="line">远端 vLLM-Ascend /v1/chat/completions</span><br><span class="line">    ↓</span><br><span class="line">DeepSeek-V4-Flash</span><br></pre></td></tr></table></figure>
 
 <p>CC-Switch 在这里承担两个职责：</p>
@@ -432,7 +432,7 @@
 <li>把 Claude Code 的 Anthropic Messages 请求转换成 OpenAI Chat Completions 请求；</li>
 <li>把 Claude Code 使用的 Sonnet、Opus、Haiku 等模型名映射到服务端注册的 <code>DS</code>。</li>
 </ul>
-<p>新版 vLLM 已提供 <code>/v1/messages</code> 和 <code>/v1/messages/count_tokens</code>。如果所用的 vLLM-Ascend 版本、模型后端和工具调用能力都已验证兼容，也可以省去转换层，让 Claude Code 直接连接服务。[cite:9] 但这属于版本相关的替代方案，不是课程演示的接入方式。</p>
+<p>新版 vLLM 已提供 <code>/v1/messages</code> 和 <code>/v1/messages/count_tokens</code>。如果所用的 vLLM-Ascend 版本、模型后端和工具调用能力都已验证兼容，也可以省去转换层，让 Claude Code 直接连接服务。[cite:9] 这属于版本相关的替代方案，需要先确认服务是否支持相应接口。</p>
 <h2 id="十一、通过-CC-Switch-接入-Claude-Code"><a href="#十一、通过-CC-Switch-接入-Claude-Code" class="headerlink" title="十一、通过 CC-Switch 接入 Claude Code"></a>十一、通过 CC-Switch 接入 Claude Code</h2><p>首先在运行 Claude Code 的本地电脑上验证远端服务可访问：</p>
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">curl http://your-ascend-server:8000/v1/models</span><br><span class="line"></span><br><span class="line">curl http://your-ascend-server:8000/v1/chat/completions \</span><br><span class="line">  -H <span class="string">&quot;content-type: application/json&quot;</span> \</span><br><span class="line">  -d <span class="string">&#x27;&#123;</span></span><br><span class="line"><span class="string">    &quot;model&quot;: &quot;DS&quot;,</span></span><br><span class="line"><span class="string">    &quot;messages&quot;: [&#123;&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;用一句话介绍你自己&quot;&#125;],</span></span><br><span class="line"><span class="string">    &quot;max_tokens&quot;: 64</span></span><br><span class="line"><span class="string">  &#125;&#x27;</span></span><br></pre></td></tr></table></figure>
 
@@ -440,7 +440,7 @@
 <ol>
 <li>新建 OpenAI Chat Completions 类型的供应商配置。</li>
 <li>填写包含路径的完整接口 URL，例如 <code>http://your-ascend-server:8000/v1/chat/completions</code>。</li>
-<li>填写 API Key。课程中的服务没有启用鉴权，因此该字段可以填任意占位值；生产环境必须配置真实鉴权。</li>
+<li>填写 API Key。仅在服务未启用鉴权的本地验证环境中，才可以使用占位值；生产环境必须配置真实鉴权。</li>
 <li>将 Claude Code 可能使用的 Sonnet、Opus、Haiku 模型名全部映射到服务端模型 <code>DS</code>。</li>
 <li>启用 CC-Switch Router，并让 Claude Code 使用该本地路由。</li>
 </ol>
@@ -457,7 +457,7 @@
 <li><strong>流式输出</strong>：网关是否缓冲事件，导致界面长时间无响应。</li>
 </ol>
 <p>DeepSeek 官方特别说明：思考模式下携带 <code>tools</code> 的多轮请求必须完整回传历史 <code>reasoning_content</code>，否则 API 会返回错误。[cite:3]</p>
-<h2 id="十三、生产部署需要补齐的边界"><a href="#十三、生产部署需要补齐的边界" class="headerlink" title="十三、生产部署需要补齐的边界"></a>十三、生产部署需要补齐的边界</h2><p>课程完成的是一条可运行链路。进入团队环境后，还需要补齐：</p>
+<h2 id="十三、生产部署需要补齐的边界"><a href="#十三、生产部署需要补齐的边界" class="headerlink" title="十三、生产部署需要补齐的边界"></a>十三、生产部署需要补齐的边界</h2><p>完成可运行链路后，进入团队环境还需要补齐：</p>
 <ul>
 <li>API 鉴权与密钥轮换；</li>
 <li>TLS 和内网访问控制；</li>
@@ -475,8 +475,7 @@
 <p>最容易出现的问题不是某一条命令写错，而是层与层之间的版本、协议和容量假设不一致。</p>
 <p>更稳妥的路线是：先用官方镜像验证 NPU，再启动短上下文的最小模型服务；随后验证 OpenAI API，通过 CC-Switch 完成协议转换和模型映射，再测试流式输出与工具调用；最后才扩大上下文、提高并发并接入真实代码仓库。</p>
 <p>当这条链路建立后，Claude Code 只是本地交互入口，真正可复用的资产是一个受控、可观测、可以被多种 Agent 客户端调用的企业推理服务。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.zhihu.com/xen/market/training/training-video/2043036294981357731/2096187676999398654">知乎知学堂：在华为昇腾算力平台上部署 DeepSeek 模型，并连通本地 Claude Code</a></p>
-<p>[cite:2] <a href="https://api-docs.deepseek.com/zh-cn/news/news260424/">DeepSeek API Docs：DeepSeek-V4 预览版</a></p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:2] <a href="https://api-docs.deepseek.com/zh-cn/news/news260424/">DeepSeek API Docs：DeepSeek-V4 预览版</a></p>
 <p>[cite:3] <a href="https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/">DeepSeek API Docs：思考模式</a></p>
 <p>[cite:4] <a href="https://docs.vllm.ai/projects/ascend/zh-cn/v0.13.0/tutorials/DeepSeek-V4.html">vLLM Ascend：DeepSeek V4 部署指南</a></p>
 <p>[cite:5] <a href="https://docs.vllm.ai/projects/ascend/zh-cn/main/getting_started/quick_start.html">vLLM Ascend：快速开始</a></p>

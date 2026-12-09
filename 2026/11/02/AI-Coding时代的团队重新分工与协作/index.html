@@ -20,15 +20,15 @@
 
 <script class="next-config" data-name="main" type="application/json">{"hostname":"iamyuzhe.github.io","root":"/","images":"/images","scheme":"Muse","darkmode":true,"version":"8.29.1","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":true,"style":null,"show_result":true},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false,"trigger":"auto"}}</script><script src="/js/config.js" defer></script>
 
-    <meta name="description" content="根据陈博士的课程，整理 AI Coding 对研发岗位、协作边界和工程流程的影响，并给出一套从需求、Spec、开发到验证的可执行协作方法。">
+    <meta name="description" content="整理 AI Coding 对研发岗位、协作边界和工程流程的影响，并给出一套从需求、Spec、开发到验证的可执行协作方法。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="AI Coding 时代，研发团队如何重新分工与协作">
 <meta property="og:url" content="https://iamyuzhe.github.io/2026/11/02/AI-Coding%E6%97%B6%E4%BB%A3%E7%9A%84%E5%9B%A2%E9%98%9F%E9%87%8D%E6%96%B0%E5%88%86%E5%B7%A5%E4%B8%8E%E5%8D%8F%E4%BD%9C/index.html">
 <meta property="og:site_name" content="Andrew 的个人博客">
-<meta property="og:description" content="根据陈博士的课程，整理 AI Coding 对研发岗位、协作边界和工程流程的影响，并给出一套从需求、Spec、开发到验证的可执行协作方法。">
+<meta property="og:description" content="整理 AI Coding 对研发岗位、协作边界和工程流程的影响，并给出一套从需求、Spec、开发到验证的可执行协作方法。">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-11-02T08:10:00.000Z">
-<meta property="article:modified_time" content="2026-11-07T02:40:59.661Z">
+<meta property="article:modified_time" content="2026-12-09T05:17:06.237Z">
 <meta property="article:author" content="Andrew Yu">
 <meta property="article:tag" content="AI Coding">
 <meta property="article:tag" content="Agent">
@@ -230,7 +230,7 @@
 
     <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
       <meta itemprop="name" content="AI Coding 时代，研发团队如何重新分工与协作 | Andrew 的个人博客">
-      <meta itemprop="description" content="根据陈博士的课程，整理 AI Coding 对研发岗位、协作边界和工程流程的影响，并给出一套从需求、Spec、开发到验证的可执行协作方法。">
+      <meta itemprop="description" content="整理 AI Coding 对研发岗位、协作边界和工程流程的影响，并给出一套从需求、Spec、开发到验证的可执行协作方法。">
     </span>
       <header class="post-header">
         <h1 class="post-title" itemprop="name headline">
@@ -268,7 +268,7 @@
 
 </div>
 
-            <div class="post-description">根据陈博士的课程，整理 AI Coding 对研发岗位、协作边界和工程流程的影响，并给出一套从需求、Spec、开发到验证的可执行协作方法。</div>
+            <div class="post-description">整理 AI Coding 对研发岗位、协作边界和工程流程的影响，并给出一套从需求、Spec、开发到验证的可执行协作方法。</div>
         </div>
       </header>
 
@@ -277,10 +277,10 @@
     
     <div class="post-body" itemprop="articleBody"><p>AI Coding 带来的变化，不只是程序员写代码更快。</p>
 <p>当一个人可以借助 Coding Agent 完成过去需要多人配合的工作时，生产力的变化会继续传导到团队结构、岗位边界和协作方式。产品经理、前端、后端、测试、运维和架构师不会在一夜之间消失，但他们之间“传递什么、共同决定什么、由谁验证结果”都需要重新设计。</p>
-<p>这篇文章整理自陈博士的课程 <strong>《AI Coding 中的团队重新分工与新协作模式》</strong>。课程从一人公司和小规模团队讲起，重点讨论了自然语言交互、岗位能力融合、Spec 驱动协作、Agent 反馈循环，以及多人开发中的冲突控制。[cite:1]</p>
+<p>本文从一人公司和小规模团队出发，讨论自然语言交互、岗位能力融合、Spec 驱动协作、Agent 反馈循环，以及多人开发中的冲突控制。</p>
 <span id="more"></span>
 
-<h2 id="一、真正改变的不是工具，而是生产关系"><a href="#一、真正改变的不是工具，而是生产关系" class="headerlink" title="一、真正改变的不是工具，而是生产关系"></a>一、真正改变的不是工具，而是生产关系</h2><p>课程先提出了一个背景：AI 降低了软件生产的单位成本，使一人公司和小规模团队变得更可行。</p>
+<h2 id="一、真正改变的不是工具，而是生产关系"><a href="#一、真正改变的不是工具，而是生产关系" class="headerlink" title="一、真正改变的不是工具，而是生产关系"></a>一、真正改变的不是工具，而是生产关系</h2><p>一个重要背景是：AI 降低了软件生产的单位成本，使一人公司和小规模团队变得更可行。</p>
 <p>但“一个人能写更多代码”并不是结论。更重要的问题是：</p>
 <ul>
 <li>原来十个人完成的工作，现在需要几个人？</li>
@@ -292,7 +292,7 @@
 <p>因此，AI Coding 的落地顺序不应该是“先买工具，再按人头计算节省了多少成本”，而应该是：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">生产力变化</span><br><span class="line">    ↓</span><br><span class="line">重新划分工作边界</span><br><span class="line">    ↓</span><br><span class="line">重写岗位之间的协作契约</span><br><span class="line">    ↓</span><br><span class="line">再调整团队结构与人数</span><br></pre></td></tr></table></figure>
 
-<h2 id="二、从-CLI、GUI-到-LLM：人与软件的接口变了"><a href="#二、从-CLI、GUI-到-LLM：人与软件的接口变了" class="headerlink" title="二、从 CLI、GUI 到 LLM：人与软件的接口变了"></a>二、从 CLI、GUI 到 LLM：人与软件的接口变了</h2><p>课程用三代交互方式解释了这次变化。</p>
+<h2 id="二、从-CLI、GUI-到-LLM：人与软件的接口变了"><a href="#二、从-CLI、GUI-到-LLM：人与软件的接口变了" class="headerlink" title="二、从 CLI、GUI 到 LLM：人与软件的接口变了"></a>二、从 CLI、GUI 到 LLM：人与软件的接口变了</h2><p>可以用三代交互方式解释这次变化。</p>
 <h3 id="CLI：人必须学会机器的表达"><a href="#CLI：人必须学会机器的表达" class="headerlink" title="CLI：人必须学会机器的表达"></a>CLI：人必须学会机器的表达</h3><p>命令行界面要求使用者记住精确指令：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">ls</span><br><span class="line">rm</span><br><span class="line">format</span><br></pre></td></tr></table></figure>
 
@@ -310,7 +310,7 @@
 <li>订单与支付服务之间如何保证一致性。</li>
 </ul>
 <p>LLM 降低了表达门槛，却没有消灭需求分析。恰恰相反，它让“把模糊目标变成可验证约束”的能力更加重要。</p>
-<h2 id="三、岗位不会简单消失，而是向上下游延伸"><a href="#三、岗位不会简单消失，而是向上下游延伸" class="headerlink" title="三、岗位不会简单消失，而是向上下游延伸"></a>三、岗位不会简单消失，而是向上下游延伸</h2><p>课程认为，AI 首先打破的是专业岗位之间最坚固的墙。</p>
+<h2 id="三、岗位不会简单消失，而是向上下游延伸"><a href="#三、岗位不会简单消失，而是向上下游延伸" class="headerlink" title="三、岗位不会简单消失，而是向上下游延伸"></a>三、岗位不会简单消失，而是向上下游延伸</h2><p>AI 正在改变专业岗位之间的能力边界。</p>
 <p>过去，产品负责需求，前端负责交互，后端负责业务逻辑和数据，测试负责验收，运维负责运行。AI Coding 让每个角色都能跨过原来的一部分边界，于是团队出现“左右移动”：</p>
 <table>
 <thead>
@@ -377,22 +377,22 @@
 <li>判断产出是否真的解决了业务问题。</li>
 </ul>
 <p>GitHub 与 Accenture 的企业研究观察到，使用 Copilot 的参与者在 Pull Request、合并率和成功构建等指标上有所改善，但这项研究依然依赖代码评审和 CI 测试来判断产出质量。[cite:4] AI 提高生成速度后，评审、测试和运行反馈不是可以省略的成本，而是防止错误被更快放大的必要机制。</p>
-<p>课程用“无效成功”概括了一个常见风险：</p>
+<p>“无效成功”可以概括一个常见风险：</p>
 <blockquote>
 <p>AI 看起来帮人把事情做成了，但人在过程中没有积累对系统的理解，结果也没有经过足够验证。</p>
 </blockquote>
 <p>例如，Agent 修复了页面加载问题，却引入了不合适的鉴权方式；解决了局部数据库问题，却破坏了连接管理；让功能运行起来，却没有解释隐藏规则和异常路径。结果表面可用，系统知识却没有沉淀，下一次修改仍然只能重新猜测。</p>
-<h2 id="六、不要只检查最终答案，要建立执行与反馈循环"><a href="#六、不要只检查最终答案，要建立执行与反馈循环" class="headerlink" title="六、不要只检查最终答案，要建立执行与反馈循环"></a>六、不要只检查最终答案，要建立执行与反馈循环</h2><p>课程给出了一种更接近工程实践的循环：</p>
+<h2 id="六、不要只检查最终答案，要建立执行与反馈循环"><a href="#六、不要只检查最终答案，要建立执行与反馈循环" class="headerlink" title="六、不要只检查最终答案，要建立执行与反馈循环"></a>六、不要只检查最终答案，要建立执行与反馈循环</h2><p>一种更接近工程实践的循环是：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">观察 → 判断 → 补充信息 → 执行 → 核对 → 再观察</span><br></pre></td></tr></table></figure>
 
 <p>人不能只在最后问“结果对不对”，还需要在关键节点注入业务背景、隐藏规则和异常情况。</p>
-<p>课程专门分析了一个看起来很巧妙、实际却容易失效的做法：</p>
+<p>有一种看起来很巧妙、实际却容易失效的做法：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Agent A：实现任务</span><br><span class="line">Agent B：评估 Agent A 的产出</span><br><span class="line">Agent A：根据反馈继续修正</span><br></pre></td></tr></table></figure>
 
 <p>如果人完全退出，两个 Agent 只使用同一批初始信息，这个循环就像“左脚踩右脚”。无论迭代多少次，系统都不会凭空获得新的业务背景；一旦初始规则或标准答案存在偏差，循环只会反复强化同一个方向。</p>
 <p>问题不在于角色分离本身，而在于反馈是否带来了<strong>新的有效信息</strong>。评估 Agent 必须连接真实的 Spec、自动测试、运行日志、用户反馈和人工判断。人仍然需要处理目标、边界和冲突，并在观察到异常时补充隐藏规则。</p>
 <p>Anthropic 在长时间运行 Coding Agent 的实践中也发现，Agent 容易一次做得太多、过早宣布完成，或在没有端到端验证时将功能标记为成功。其改进方法包括维护结构化功能清单、每次只推进一个功能、记录进度、保留 Git 历史，并在标记完成前进行真实的端到端测试。[cite:5]</p>
-<h2 id="七、AI-不会一次性替换整个系统"><a href="#七、AI-不会一次性替换整个系统" class="headerlink" title="七、AI 不会一次性替换整个系统"></a>七、AI 不会一次性替换整个系统</h2><p>课程提出了一个重要判断：传统系统仍然会长期存在，AI 会逐步进入系统并成为其中一部分。</p>
+<h2 id="七、AI-不会一次性替换整个系统"><a href="#七、AI-不会一次性替换整个系统" class="headerlink" title="七、AI 不会一次性替换整个系统"></a>七、AI 不会一次性替换整个系统</h2><p>传统系统仍然会长期存在，AI 会逐步进入系统并成为其中一部分。</p>
 <p>可以把演进理解为：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">阶段一：传统系统为主，AI 是外部开发工具</span><br><span class="line">阶段二：AI 参与需求、开发、测试和运行反馈</span><br><span class="line">阶段三：部分产品能力直接由 Agent 在系统内完成</span><br></pre></td></tr></table></figure>
 
@@ -406,7 +406,7 @@
 <li>谁对最终结果负责。</li>
 </ul>
 <h2 id="八、多人协作应该围绕边界和-Spec-展开"><a href="#八、多人协作应该围绕边界和-Spec-展开" class="headerlink" title="八、多人协作应该围绕边界和 Spec 展开"></a>八、多人协作应该围绕边界和 Spec 展开</h2><p>AI 提高了单人的输出速度，也会增加多人并行时的冲突。如果每个人都让 Agent 同时修改共享代码，团队只会更快地产生合并冲突和重复方案。</p>
-<p>课程给出了四条原则：</p>
+<p>团队分工可以遵循四条原则：</p>
 <ol>
 <li><p><strong>先理清系统结构，再分工</strong><br>以清晰的模块、接口和数据边界实现解耦。</p>
 </li>
@@ -420,7 +420,7 @@
 <p>这里的 Spec 不是一份静态长文档，而是一组可以被执行和验证的约束：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">目标 + 非目标</span><br><span class="line">用户场景</span><br><span class="line">状态与数据结构</span><br><span class="line">模块和接口边界</span><br><span class="line">异常与降级策略</span><br><span class="line">验收条件</span><br><span class="line">测试方式</span><br></pre></td></tr></table></figure>
 
-<h2 id="九、一套可执行的-AI-Coding-协作流程"><a href="#九、一套可执行的-AI-Coding-协作流程" class="headerlink" title="九、一套可执行的 AI Coding 协作流程"></a>九、一套可执行的 AI Coding 协作流程</h2><p>结合课程内容，可以将一次功能开发整理为七个步骤。</p>
+<h2 id="九、一套可执行的-AI-Coding-协作流程"><a href="#九、一套可执行的-AI-Coding-协作流程" class="headerlink" title="九、一套可执行的 AI Coding 协作流程"></a>九、一套可执行的 AI Coding 协作流程</h2><p>一次功能开发可以整理为七个步骤。</p>
 <h3 id="1-先定义问题"><a href="#1-先定义问题" class="headerlink" title="1. 先定义问题"></a>1. 先定义问题</h3><p>写清用户是谁、问题是否真实、业务为什么愿意为它投入，以及什么结果才算成功。</p>
 <h3 id="2-制作最小-Demo"><a href="#2-制作最小-Demo" class="headerlink" title="2. 制作最小 Demo"></a>2. 制作最小 Demo</h3><p>用 AI 快速做出可操作原型，验证用户路径和核心假设。Demo 只需要覆盖关键场景，不追求完整工程质量。</p>
 <h3 id="3-把共识转成-Spec"><a href="#3-把共识转成-Spec" class="headerlink" title="3. 把共识转成 Spec"></a>3. 把共识转成 Spec</h3><p>记录范围、状态、数据、接口、异常路径和验收条件。产品、研发、测试和运维共同补充约束。</p>
@@ -429,7 +429,7 @@
 <h3 id="6-做端到端验证"><a href="#6-做端到端验证" class="headerlink" title="6. 做端到端验证"></a>6. 做端到端验证</h3><p>不要只看单元测试或最终页面。需要验证真实用户路径、数据变化、失败恢复和运行指标。</p>
 <h3 id="7-沉淀组织知识"><a href="#7-沉淀组织知识" class="headerlink" title="7. 沉淀组织知识"></a>7. 沉淀组织知识</h3><p>将架构决策、失败原因、测试方法和运行约束写入仓库，让下一次人或 Agent 不必重新推理。</p>
 <h2 id="十、管理者应该优化系统，而不是只压缩人数"><a href="#十、管理者应该优化系统，而不是只压缩人数" class="headerlink" title="十、管理者应该优化系统，而不是只压缩人数"></a>十、管理者应该优化系统，而不是只压缩人数</h2><p>AI 能力提升后，管理者很容易直接提出：“原来十个人，现在几个人就够了？”</p>
-<p>课程提醒，单纯减少人数可能同时删除系统所需的隐性知识。更稳妥的做法是先观察：</p>
+<p>单纯减少人数可能同时删除系统所需的隐性知识。更稳妥的做法是先观察：</p>
 <ul>
 <li>哪些工作只是重复翻译和手工搬运；</li>
 <li>哪些角色承担了关键判断与风险控制；</li>
@@ -442,8 +442,7 @@
 <p>产品经理需要从描述需求走向证明设计，开发者需要从实现任务走向定义和验证系统，测试与运维需要更早进入约束设计，技术负责人则要维护边界、Spec、质量门禁和反馈循环。</p>
 <p>小团队确实可能完成过去大团队才能完成的工作，但前提不是每个人都做所有事情，而是让分工建立在清晰的系统边界上，让协作建立在可执行的 Spec 上，让 AI 的每一次产出都进入验证和知识沉淀循环。</p>
 <p>AI 可以提高成功速度。只有组织同时保留判断、验证和学习能力，这种成功才不是“无效成功”。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.zhihu.com/xen/market/training/training-video/2043036294981357731/2045902728153536408">知乎知学堂：AI Coding 中的团队重新分工与新协作模式</a></p>
-<p>[cite:2] <a href="https://dora.dev/research/2025/dora-report/">DORA：State of AI-assisted Software Development 2025</a></p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:2] <a href="https://dora.dev/research/2025/dora-report/">DORA：State of AI-assisted Software Development 2025</a></p>
 <p>[cite:3] <a href="https://github.blog/news-insights/research/survey-ai-wave-grows/">GitHub：The AI wave continues to grow on software development teams</a></p>
 <p>[cite:4] <a href="https://github.blog/news-insights/research/research-quantifying-github-copilots-impact-in-the-enterprise-with-accenture/">GitHub：Quantifying GitHub Copilot’s impact in the enterprise with Accenture</a></p>
 <p>[cite:5] <a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Anthropic：Effective harnesses for long-running agents</a></p>

@@ -309,10 +309,10 @@
     <url>/2026/11/14/AI-Coding%E4%BB%8E%E4%B8%80%E5%8F%A5%E8%AF%9D%E9%9C%80%E6%B1%82%E5%88%B0%E5%8F%AF%E9%AA%8C%E8%AF%81%E4%BA%A4%E4%BB%98-SpecDD%E4%B8%8ETDD%E5%AE%9E%E6%88%98/</url>
     <content><![CDATA[<p>Coding Agent 已经可以根据一句话生成一个应用，但“一句话能生成”不等于“一句话足以交付”。</p>
 <p>贪吃蛇、俄罗斯方块这类需求之所以看起来简单，不是因为模型真正解决了需求分析，而是这些名称本身就是高密度的通识表达：规则、交互和失败条件早已形成广泛共识。真实业务中的“直播间评论助手”“订单管理系统”或“运营分析工具”没有这种幸运，同一个名称背后可能对应完全不同的产品。</p>
-<p>这篇文章整理自知乎知学堂课程 <strong>《大厂优秀工程师使用 AI Coding 的最新方法与经验》</strong>。课程用一个“抖音直播间评论助手”的现场开发，完整演示了如何通过 SpecDD 和 TDD，把模糊目标变成可审查、可执行、可验证的工程约束。[cite:1]</p>
+<p>本文以“抖音直播间评论助手”为例，梳理如何通过 SpecDD 和 TDD，把模糊目标变成可审查、可执行、可验证的工程约束。</p>
 <span id="more"></span>
 
-<h2 id="一、AI-Coding-的瓶颈已经从生成转向定义"><a href="#一、AI-Coding-的瓶颈已经从生成转向定义" class="headerlink" title="一、AI Coding 的瓶颈已经从生成转向定义"></a>一、AI Coding 的瓶颈已经从生成转向定义</h2><p>课程先让学员解释“直播间评论助手”是什么，答案很快分叉：</p>
+<h2 id="一、AI-Coding-的瓶颈已经从生成转向定义"><a href="#一、AI-Coding-的瓶颈已经从生成转向定义" class="headerlink" title="一、AI Coding 的瓶颈已经从生成转向定义"></a>一、AI Coding 的瓶颈已经从生成转向定义</h2><p>“直播间评论助手”可能被理解为多种不同功能：</p>
 <ul>
 <li>抓取评论并转成语音；</li>
 <li>用 AI 自动回复；</li>
@@ -322,7 +322,7 @@
 <li>管理用户和拉黑账号。</li>
 </ul>
 <p>这些答案都合理，却不属于同一个产品。问题不在 Coding Agent 能不能写代码，而在于它应该写哪一种代码。</p>
-<p>因此，课程把初始需求改写成：</p>
+<p>因此，可以把初始需求改写成：</p>
 <blockquote>
 <p>用户提供一个抖音直播间的 Web 地址，系统监听直播期间的观众评论；监听一段时间后，用户可以让 AI 助理根据已经收集的评论记录回答问题。</p>
 </blockquote>
@@ -357,7 +357,7 @@
 </tbody></table>
 <p>这也是 AI Coding 时代最重要的能力迁移：编码成本下降后，定义问题、缩小范围和判断价值反而成为瓶颈。</p>
 <h2 id="二、Plan-不等于-Spec"><a href="#二、Plan-不等于-Spec" class="headerlink" title="二、Plan 不等于 Spec"></a>二、Plan 不等于 Spec</h2><p>大多数 Coding Agent 都有 Plan 模式。它会阅读需求、追问缺失信息、选择技术方案，并生成一份执行计划。</p>
-<p>但课程强调：</p>
+<p>这里需要明确：</p>
 <blockquote>
 <p>没有保存进项目、不能持续更新的 Plan，还不能称为 Spec。</p>
 </blockquote>
@@ -372,7 +372,7 @@
 </ol>
 <p>Anthropic 的 Claude Code 最佳实践也建议：先给 Agent 足够的上下文，复杂任务先使用 Plan 模式，明确什么结果才算正确，并为 Agent 提供可以自行运行的验证方式。[cite:2]</p>
 <p>所以 SpecDD，也就是 Specification-Driven Development，不是“写一篇很长的文档”，而是让稳定、可审查的规格持续驱动开发。</p>
-<h2 id="三、审查长-Plan-时，先找三件事"><a href="#三、审查长-Plan-时，先找三件事" class="headerlink" title="三、审查长 Plan 时，先找三件事"></a>三、审查长 Plan 时，先找三件事</h2><p>Agent 生成的计划往往很长。课程没有要求逐字阅读，而是按角色和任务阶段提取重点。</p>
+<h2 id="三、审查长-Plan-时，先找三件事"><a href="#三、审查长-Plan-时，先找三件事" class="headerlink" title="三、审查长 Plan 时，先找三件事"></a>三、审查长 Plan 时，先找三件事</h2><p>Agent 生成的计划往往很长。审查时可以按角色和任务阶段提取重点。</p>
 <p>对于一个全新功能，首先检查：</p>
 <ol>
 <li><strong>功能定义是否正确</strong></li>
@@ -390,17 +390,17 @@
 </ul>
 <p>重点不是读完 Agent 输出的每一个字，而是在正确阶段审查正确的信息。</p>
 <h2 id="四、Spec-负责事前正确，Test-负责事后正确"><a href="#四、Spec-负责事前正确，Test-负责事后正确" class="headerlink" title="四、Spec 负责事前正确，Test 负责事后正确"></a>四、Spec 负责事前正确，Test 负责事后正确</h2><p>只有 Spec，仍然无法知道最终实现是否符合约定；只做一次人工验收，也无法保证下一次修改不会破坏原有功能。</p>
-<p>课程用一句话概括 TDD 的底层逻辑：</p>
+<p>TDD 的底层逻辑可以概括为：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">先定义预期</span><br><span class="line">    ↓</span><br><span class="line">运行测试，观察现实</span><br><span class="line">    ↓</span><br><span class="line">分析差距并修改实现</span><br><span class="line">    ↓</span><br><span class="line">直到现实与预期一致</span><br></pre></td></tr></table></figure>
 
-<p>严格 TDD 要求先写测试，再写实现，并经历 Red-Green-Refactor 循环。课程并不要求所有项目机械遵循顺序，而是区分了两种方式：</p>
+<p>严格 TDD 要求先写测试，再写实现，并经历 Red-Green-Refactor 循环。在工程实践中，需要区分两种方式：</p>
 <ul>
 <li><strong>严格 TDD</strong>：测试先于实现，失败测试直接驱动开发；</li>
 <li><strong>宽松 TDD</strong>：不强制先后顺序，但必须持续沉淀测试，并用测试约束当前和后续实现。</li>
 </ul>
 <p>在 AI Coding 场景中，真正重要的是“预期必须可执行”，而不是流程名称。</p>
 <p>DORA 对 AI 辅助开发的研究指出，代码生成速度提升并不会自动带来交付质量提升；当验证能力跟不上时，节省的生成时间会转移为评审、返工和稳定性成本。[cite:3] 因此测试不是 AI 生成后的附加步骤，而是 Agent 工作流的一部分。</p>
-<h2 id="五、测试优先级不是越多越好"><a href="#五、测试优先级不是越多越好" class="headerlink" title="五、测试优先级不是越多越好"></a>五、测试优先级不是越多越好</h2><p>课程把测试设计分成三个优先级：</p>
+<h2 id="五、测试优先级不是越多越好"><a href="#五、测试优先级不是越多越好" class="headerlink" title="五、测试优先级不是越多越好"></a>五、测试优先级不是越多越好</h2><p>测试设计可以分成三个优先级：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">核心功能</span><br><span class="line">  &gt; 主要流程稳定运行</span><br><span class="line">    &gt; 边界情况</span><br></pre></td></tr></table></figure>
 
 <p>以直播间评论助手为例，第一层必须验证：</p>
@@ -425,7 +425,7 @@
 <li>用户的问题超出已有评论范围。</li>
 </ul>
 <p>测试不是为了制造一个看起来很完整的数字，而是先锁住最不能变化的业务价值。</p>
-<h2 id="六、实现和测试可以并行，但写入边界必须分离"><a href="#六、实现和测试可以并行，但写入边界必须分离" class="headerlink" title="六、实现和测试可以并行，但写入边界必须分离"></a>六、实现和测试可以并行，但写入边界必须分离</h2><p>现场演示中，Agent 根据同一份 Spec 同时推进两件事：</p>
+<h2 id="六、实现和测试可以并行，但写入边界必须分离"><a href="#六、实现和测试可以并行，但写入边界必须分离" class="headerlink" title="六、实现和测试可以并行，但写入边界必须分离"></a>六、实现和测试可以并行，但写入边界必须分离</h2><p>Agent 可以根据同一份 Spec 同时推进两件事：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">                 ┌─ 实现功能</span><br><span class="line">Spec ────────────┤</span><br><span class="line">                 └─ 设计测试</span><br></pre></td></tr></table></figure>
 
 <p>这两个任务共享只读输入，却写入不同对象，因此可以并行。判断能否并行的关键不是任务名称，而是：</p>
@@ -437,19 +437,19 @@
 </ol>
 <p>Anthropic 对长时间运行 Agent 的实践也建议，将大型任务拆成清晰的小批次，记录未完成事项，让不同 Agent 在隔离环境中工作，并在每个阶段保留可恢复的 Git 状态。[cite:4]</p>
 <p>并行的价值不是同时打开更多会话，而是在不增加冲突的前提下缩短反馈周期。</p>
-<h2 id="七、不要让-Agent-靠对话上下文记住任务"><a href="#七、不要让-Agent-靠对话上下文记住任务" class="headerlink" title="七、不要让 Agent 靠对话上下文记住任务"></a>七、不要让 Agent 靠对话上下文记住任务</h2><p>课程在问答环节分享了一个很实用的做法：复杂任务不一定要机械套用某个 TDD Skill，但不要让 Agent 只靠上下文记忆目标。</p>
+<h2 id="七、不要让-Agent-靠对话上下文记住任务"><a href="#七、不要让-Agent-靠对话上下文记住任务" class="headerlink" title="七、不要让 Agent 靠对话上下文记住任务"></a>七、不要让 Agent 靠对话上下文记住任务</h2><p>复杂任务不一定要机械套用某个 TDD Skill，但不要让 Agent 只靠上下文记忆目标。</p>
 <p>更稳妥的方式是在仓库中维护行动记录：</p>
 <figure class="highlight markdown"><table><tr><td class="code"><pre><span class="line"><span class="section">## 待处理</span></span><br><span class="line"></span><br><span class="line"><span class="bullet">-</span> [ ] 监听任意直播间地址</span><br><span class="line"><span class="bullet">-</span> [ ] 展示实时评论流</span><br><span class="line"><span class="bullet">-</span> [ ] 基于评论回答问题</span><br><span class="line"><span class="bullet">-</span> [ ] 补充无评论场景测试</span><br><span class="line"><span class="bullet">-</span> [ ] 验证模型配置缺失时的错误提示</span><br><span class="line"></span><br><span class="line"><span class="section">## 完成条件</span></span><br><span class="line"></span><br><span class="line"><span class="bullet">-</span> 所有核心测试通过</span><br><span class="line"><span class="bullet">-</span> 真实浏览器流程验证通过</span><br><span class="line"><span class="bullet">-</span> 已知限制写入 Spec</span><br></pre></td></tr></table></figure>
 
 <p>Agent 每完成一项就更新状态，只有完成条件全部满足才允许结束任务。</p>
 <p>这与 Anthropic 的长任务 Harness 方法一致：使用结构化功能清单、进度文件、自动测试和 Git 历史，让新会话可以从明确状态继续，而不是重新猜测上一轮做了什么。[cite:4]</p>
-<h2 id="八、现场演示最有价值的部分，是它没有一次成功"><a href="#八、现场演示最有价值的部分，是它没有一次成功" class="headerlink" title="八、现场演示最有价值的部分，是它没有一次成功"></a>八、现场演示最有价值的部分，是它没有一次成功</h2><p>实战最终做出了可用页面：</p>
+<h2 id="八、真实验收会暴露首次实现的遗漏"><a href="#八、真实验收会暴露首次实现的遗漏" class="headerlink" title="八、真实验收会暴露首次实现的遗漏"></a>八、真实验收会暴露首次实现的遗漏</h2><p>这个案例中的页面已经具备以下能力：</p>
 <ul>
 <li>能监听真实直播间评论；</li>
 <li>评论流会实时刷新；</li>
 <li>AI 可以概括出镜人物、主要内容、互动和人气。</li>
 </ul>
-<p>但当讲师追问“哪一段时间表现更出色”时，系统没有给出可靠答案，因为采集结果缺少足够的时间信息。</p>
+<p>但当用户追问“哪一段时间表现更出色”时，系统没有给出可靠答案，因为采集结果缺少足够的时间信息。</p>
 <p>这次失败说明了三个问题：</p>
 <ol>
 <li>页面能运行，不代表业务目标已经达成；</li>
@@ -460,7 +460,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">真实验收发现缺少时间信息</span><br><span class="line">    ↓</span><br><span class="line">更新 Spec：评论记录必须包含可查询时间</span><br><span class="line">    ↓</span><br><span class="line">增加失败测试</span><br><span class="line">    ↓</span><br><span class="line">修改采集与存储结构</span><br><span class="line">    ↓</span><br><span class="line">重新进行端到端验证</span><br></pre></td></tr></table></figure>
 
 <p>GitHub 将这种工作方式概括为 agentic engineering：工程师的职责从逐行生产代码，转向定义任务、提供上下文、建立反馈回路、审查结果和管理多个执行单元。[cite:5]</p>
-<h2 id="九、一套可以直接使用的工作流"><a href="#九、一套可以直接使用的工作流" class="headerlink" title="九、一套可以直接使用的工作流"></a>九、一套可以直接使用的工作流</h2><p>结合课程实战与官方实践，可以把一次 AI Coding 任务整理成九步：</p>
+<h2 id="九、一套可以直接使用的工作流"><a href="#九、一套可以直接使用的工作流" class="headerlink" title="九、一套可以直接使用的工作流"></a>九、一套可以直接使用的工作流</h2><p>结合上述案例与官方实践，可以把一次 AI Coding 任务整理成九步：</p>
 <h3 id="1-写清原始目标"><a href="#1-写清原始目标" class="headerlink" title="1. 写清原始目标"></a>1. 写清原始目标</h3><p>说明用户、场景、输入、核心行为、输出和限制。暂时无法确认的内容明确标为问题，不要让 Agent 自行补齐业务事实。</p>
 <h3 id="2-用-Plan-模式澄清"><a href="#2-用-Plan-模式澄清" class="headerlink" title="2. 用 Plan 模式澄清"></a>2. 用 Plan 模式澄清</h3><p>让 Agent 阅读代码和需求，提出问题、识别风险并给出实现路线。此阶段只规划，不修改代码。</p>
 <h3 id="3-将结论保存为-Spec"><a href="#3-将结论保存为-Spec" class="headerlink" title="3. 将结论保存为 Spec"></a>3. 将结论保存为 Spec</h3><p>把功能定义、非目标、技术约束和验收条件写入仓库，纳入 Git 管理。</p>
@@ -475,8 +475,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">需求 → Spec → 实现 → Test → 真实验收</span><br><span class="line">        ↑                         │</span><br><span class="line">        └──────── 反馈与修订 ──────┘</span><br></pre></td></tr></table></figure>
 
 <p>当生成代码不再稀缺，工程质量取决于能否正确回答三个问题：我们究竟要做什么，怎样证明它做对了，以及下一次修改时如何确保它仍然正确。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.zhihu.com/xen/market/training/training-video/2043036294981357731/2043037357138604200">知乎知学堂：大厂优秀工程师使用 AI Coding 的最新方法与经验</a></p>
-<p>[cite:2] <a href="https://code.claude.com/docs/en/best-practices">Claude Code Docs：Best practices for Claude Code</a></p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:2] <a href="https://code.claude.com/docs/en/best-practices">Claude Code Docs：Best practices for Claude Code</a></p>
 <p>[cite:3] <a href="https://dora.dev/insights/balancing-ai-tensions/">DORA：Balancing AI tensions</a></p>
 <p>[cite:4] <a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Anthropic：Effective harnesses for long-running agents</a></p>
 <p>[cite:5] <a href="https://github.blog/ai-and-ml/github-copilot/beyond-code-generation-a-developers-guide-to-agentic-engineering/">GitHub：Beyond code generation - a developer’s guide to agentic engineering</a></p>
@@ -817,7 +816,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">从模型和工具开始，自己实现循环？</span><br><span class="line">复用带状态管理的 Runtime？</span><br><span class="line">还是直接采用一套现成 Harness？</span><br></pre></td></tr></table></figure>
 
 <p>起点选得太低，团队会重复实现上下文、权限、文件、会话和恢复机制；起点选得太高，又可能发现关键流程被封装，业务差异无法落地。</p>
-<p>这篇文章整理自 AI 产品千媚的视频 <strong>《Agent 开发架构怎么选？7 个代表项目系统对比》</strong>。视频比较了 Claude Agent SDK、Deep Agents、Pi、OpenCode、OpenClaw、Hermes Agent 和 DeepSeek Harness，并用“默认实现了多少机制”和“开放了多少控制权”两条轴解释选型差异。[cite:1]</p>
+<p>本文比较 Claude Agent SDK、Deep Agents、Pi、OpenCode、OpenClaw、Hermes Agent 和 DeepSeek Harness，并用“默认实现了多少机制”和“开放了多少控制权”两条轴解释选型差异。</p>
 <span id="more"></span>
 
 <h2 id="一、先区分-Framework、Runtime-与-Harness"><a href="#一、先区分-Framework、Runtime-与-Harness" class="headerlink" title="一、先区分 Framework、Runtime 与 Harness"></a>一、先区分 Framework、Runtime 与 Harness</h2><p>这三个词经常混用，但它们解决的问题并不相同。</p>
@@ -843,7 +842,7 @@
 <h3 id="Harness：提供完整的执行系统"><a href="#Harness：提供完整的执行系统" class="headerlink" title="Harness：提供完整的执行系统"></a>Harness：提供完整的执行系统</h3><p>Harness 位于更高层。它通常把模型、工具、上下文、Agent Loop、文件系统、权限、会话、记忆、子 Agent、Skills 和可观测性组合成一套可直接使用的执行系统。</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Framework：给积木</span><br><span class="line">Runtime：让流程稳定运行</span><br><span class="line">Harness：给出一套可工作的 Agent 执行环境</span><br></pre></td></tr></table></figure>
 
-<p>视频把技术演进概括为从 Framework、Runtime 到 Harness。这个时间线适合帮助理解开发起点的变化，但不是严格的行业分期：很多项目同时跨越多层，边界也会随版本演进而变化。[cite:1]</p>
+<p>从 Framework、Runtime 到 Harness，可以帮助理解开发起点的变化，但这不是严格的行业分期：很多项目同时跨越多层，边界也会随版本演进而变化。</p>
 <h2 id="二、Harness-解决的不是一次工具调用"><a href="#二、Harness-解决的不是一次工具调用" class="headerlink" title="二、Harness 解决的不是一次工具调用"></a>二、Harness 解决的不是一次工具调用</h2><p>一个简单 Agent 可能只需要：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">读取商品信息</span><br><span class="line">→ 查询库存、价格和佣金</span><br><span class="line">→ 商品打分</span><br><span class="line">→ 生成选品结果</span><br></pre></td></tr></table></figure>
 
@@ -858,9 +857,9 @@
 <li>运行轨迹怎样审计；</li>
 <li>模型切换后行为是否退化。</li>
 </ul>
-<p>课程用“研究一家公司的产品”说明了同一个目标可能需要搜索资料、验证关键信息、编写代码分析数据，再根据中间结果继续迭代。真正复杂的不是某个工具，而是工具之间的组织、状态、边界和恢复。[cite:1]</p>
+<p>以“研究一家公司的产品”为例，同一个目标可能需要搜索资料、验证关键信息、编写代码分析数据，再根据中间结果继续迭代。真正复杂的不是某个工具，而是工具之间的组织、状态、边界和恢复。</p>
 <p>因此，选 Harness 时不应只看工具数量，而应该看它默认替团队解决了多少执行问题。</p>
-<h2 id="三、两条选型轴：默认机制与控制权"><a href="#三、两条选型轴：默认机制与控制权" class="headerlink" title="三、两条选型轴：默认机制与控制权"></a>三、两条选型轴：默认机制与控制权</h2><p>视频采用了两个很实用的比较维度：</p>
+<h2 id="三、两条选型轴：默认机制与控制权"><a href="#三、两条选型轴：默认机制与控制权" class="headerlink" title="三、两条选型轴：默认机制与控制权"></a>三、两条选型轴：默认机制与控制权</h2><p>选型时可以采用两个比较维度：</p>
 <h3 id="默认实现了多少机制"><a href="#默认实现了多少机制" class="headerlink" title="默认实现了多少机制"></a>默认实现了多少机制</h3><p>默认机制越多，通常意味着更快启动：</p>
 <ul>
 <li>内置 Agent Loop；</li>
@@ -921,7 +920,7 @@
 <li>需要通过配置定义模型、提示词、工具权限和子 Agent；</li>
 <li>不想从零搭建 Coding Agent 交互流程。</li>
 </ul>
-<p>OpenCode 的优势是完整的软件开发产品形态。视频将它与 Pi 对比：Pi 更像可自由设计执行方式的极简核心，OpenCode 则已经替用户定义了更完整的开发路径。[cite:1]</p>
+<p>OpenCode 的优势是完整的软件开发产品形态。与 Pi 对比，Pi 更像可自由设计执行方式的极简核心，OpenCode 则已经替用户定义了更完整的开发路径。</p>
 <p>如果业务目标不是 Coding Agent，直接改造 OpenCode 可能不如从更通用的 SDK 或极简 Harness 出发。</p>
 <h3 id="5-OpenClaw：以-Gateway-连接个人工作入口"><a href="#5-OpenClaw：以-Gateway-连接个人工作入口" class="headerlink" title="5. OpenClaw：以 Gateway 连接个人工作入口"></a>5. OpenClaw：以 Gateway 连接个人工作入口</h3><p>OpenClaw 的重点不只在 Agent Loop，而在 Gateway。它可以连接多种消息渠道，并围绕会话、记忆、多 Agent 路由、Skills、插件、定时任务和 Webhook 形成个人助手的管理中心。[cite:6]</p>
 <p>它适合：</p>
@@ -940,7 +939,7 @@
 <li>希望记忆、用户模型和自动化共同演进；</li>
 <li>需要在本地、容器、SSH 或云端执行环境间切换。</li>
 </ul>
-<p>视频用“写周报”举例：Agent 不只完成一次周报，还能总结方法、保存为 Skill，并在后续任务中直接复用。[cite:1]</p>
+<p>以“写周报”为例：Agent 不只完成一次周报，还能总结方法、保存为 Skill，并在后续任务中直接复用。</p>
 <p>这类“持续学习”需要更严格的治理。错误经验如果未经评测就固化为记忆或 Skill，长期影响可能比一次错误回答更大。</p>
 <h3 id="7-DeepSeek-Harness：连核心机制也插件化"><a href="#7-DeepSeek-Harness：连核心机制也插件化" class="headerlink" title="7. DeepSeek Harness：连核心机制也插件化"></a>7. DeepSeek Harness：连核心机制也插件化</h3><p>DeepSeek Harness 采用 “Everything is a plugin” 架构。模型、工具、Skills、会话、沙箱、存储、Agent Loop、调度和 UI 都可以作为插件组合或替换。[cite:8]</p>
 <p>它适合：</p>
@@ -952,7 +951,7 @@
 </ul>
 <p>官方还提供 Standard、Code、Minimal 和 Creator 等运行模式，并通过追加写 Session Log 记录模型看到的提示词、推理、工具调用、子 Agent 调度和上下文注入。[cite:8]</p>
 <p>这带来很高的可塑性，也带来更高的系统责任。DeepSeek Harness 目前仍处于 Developer Preview，核心 API 和插件接口可能继续变化，生产采用时必须评估升级和兼容成本。[cite:8]</p>
-<h2 id="五、不要按“综合任务”和“编码任务”画死边界"><a href="#五、不要按“综合任务”和“编码任务”画死边界" class="headerlink" title="五、不要按“综合任务”和“编码任务”画死边界"></a>五、不要按“综合任务”和“编码任务”画死边界</h2><p>视频先把项目粗略分为综合任务类与编码类：</p>
+<h2 id="五、不要按“综合任务”和“编码任务”画死边界"><a href="#五、不要按“综合任务”和“编码任务”画死边界" class="headerlink" title="五、不要按“综合任务”和“编码任务”画死边界"></a>五、不要按“综合任务”和“编码任务”画死边界</h2><p>可以先把项目粗略分为综合任务类与编码类：</p>
 <table>
 <thead>
 <tr>
@@ -986,7 +985,7 @@
 <p>真正的区别不是“能不能做”，而是：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">默认提供了哪些能力？</span><br><span class="line">围绕哪类任务做了优化？</span><br><span class="line">为了改成目标形态，需要修改多少层？</span><br></pre></td></tr></table></figure>
 
-<h2 id="六、七个项目的横向比较"><a href="#六、七个项目的横向比较" class="headerlink" title="六、七个项目的横向比较"></a>六、七个项目的横向比较</h2><p>下面的表格综合视频观点与各项目官方文档。它描述的是<strong>架构倾向</strong>，不是性能排名。</p>
+<h2 id="六、七个项目的横向比较"><a href="#六、七个项目的横向比较" class="headerlink" title="六、七个项目的横向比较"></a>六、七个项目的横向比较</h2><p>下面的表格结合各项目官方文档，整理其<strong>架构倾向</strong>，不是性能排名。</p>
 <table>
 <thead>
 <tr>
@@ -1057,7 +1056,7 @@
 <li>运行轨迹能否审计和回放；</li>
 <li>业务需要承担多少基础设施责任。</li>
 </ul>
-<h2 id="七、用三层需求决定改造方式"><a href="#七、用三层需求决定改造方式" class="headerlink" title="七、用三层需求决定改造方式"></a>七、用三层需求决定改造方式</h2><p>视频最后把开发需求拆成三个层次，这比直接比较项目 Star 数更实用。</p>
+<h2 id="七、用三层需求决定改造方式"><a href="#七、用三层需求决定改造方式" class="headerlink" title="七、用三层需求决定改造方式"></a>七、用三层需求决定改造方式</h2><p>可以把开发需求拆成三个层次，这比直接比较项目 Star 数更实用。</p>
 <h3 id="第一层：扩展现有-Agent"><a href="#第一层：扩展现有-Agent" class="headerlink" title="第一层：扩展现有 Agent"></a>第一层：扩展现有 Agent</h3><p>如果已有 Agent 产品，只需要增加：</p>
 <ul>
 <li>一个工具；</li>
@@ -1069,7 +1068,7 @@
 <p>优先选择：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Plugin / Extension / Skill</span><br></pre></td></tr></table></figure>
 
-<p>以 Pi 为例，可以通过 Extension 增加自动检查、按要求生成 PR 描述或新的工具；产品仍然是 Pi，只是能力被扩展。[cite:1][cite:4]</p>
+<p>以 Pi 为例，可以通过 Extension 增加自动检查、按要求生成 PR 描述或新的工具；产品仍然是 Pi，只是能力被扩展。[cite:4]</p>
 <p>这一层不应轻易 Fork 源码。插件边界通常更容易升级、测试和移除。</p>
 <h3 id="第二层：开发自己的-Agent-产品"><a href="#第二层：开发自己的-Agent-产品" class="headerlink" title="第二层：开发自己的 Agent 产品"></a>第二层：开发自己的 Agent 产品</h3><p>如果需要自己的界面、用户体系、任务系统和业务流程，但不想重写 Agent Loop，可以采用：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Agent SDK / Harness SDK</span><br></pre></td></tr></table></figure>
@@ -1180,7 +1179,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">OpenClaw 负责渠道和会话入口</span><br><span class="line">        ↓</span><br><span class="line">Claude Agent SDK / Pi 负责具体执行</span><br><span class="line">        ↓</span><br><span class="line">自有沙箱、存储和审计系统负责治理</span><br></pre></td></tr></table></figure>
 
 <p>组合的前提是明确每一层的状态所有权、身份边界和失败责任。</p>
-<h2 id="十、生产环境还要补齐的能力"><a href="#十、生产环境还要补齐的能力" class="headerlink" title="十、生产环境还要补齐的能力"></a>十、生产环境还要补齐的能力</h2><p>视频重点讨论开发起点和控制权。进入生产环境后，还要单独评估：</p>
+<h2 id="十、生产环境还要补齐的能力"><a href="#十、生产环境还要补齐的能力" class="headerlink" title="十、生产环境还要补齐的能力"></a>十、生产环境还要补齐的能力</h2><p>除了开发起点和控制权，进入生产环境后还要单独评估：</p>
 <ul>
 <li>Prompt Injection 与工具输入校验；</li>
 <li>文件、网络和命令沙箱；</li>
@@ -1199,8 +1198,7 @@
 
 <p>Claude Agent SDK 和 Deep Agents 倾向于让团队快速复用完整执行能力；Pi 用极简核心换取控制权；OpenCode 围绕软件开发提供完整产品工作流；OpenClaw 与 Hermes Agent 面向长期运行的个人助手；DeepSeek Harness 则把 Harness 本身变成可组合和替换的开发平台。</p>
 <p>更稳妥的决策方式是：先画出业务闭环，标记不可妥协的控制点，再选择最高可接受的抽象层。复用成熟能力可以节省大量工程成本，但任何被复用的默认机制，都应该先经过真实任务、权限边界和恢复路径的验证。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.douyin.com/video/7704500449094339875">抖音：Agent 开发架构怎么选？7 个代表项目系统对比</a></p>
-<p>[cite:2] <a href="https://code.claude.com/docs/en/agent-sdk/overview">Claude Code Docs：Agent SDK Overview</a></p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:2] <a href="https://code.claude.com/docs/en/agent-sdk/overview">Claude Code Docs：Agent SDK Overview</a></p>
 <p>[cite:3] <a href="https://docs.langchain.com/oss/python/deepagents/overview">LangChain Docs：Deep Agents Overview</a></p>
 <p>[cite:4] <a href="https://pi.dev/">Pi：Minimal Agent Harness</a></p>
 <p>[cite:5] <a href="https://opencode.ai/docs/agents">OpenCode Docs：Agents</a></p>
@@ -1983,7 +1981,7 @@
     <url>/2026/11/15/Function-Calling%E4%B8%8EMCP-%E4%BB%8E%E6%9C%AC%E5%9C%B0%E5%87%BD%E6%95%B0%E5%88%B0%E6%A0%87%E5%87%86%E5%8C%96%E5%B7%A5%E5%85%B7%E6%9C%8D%E5%8A%A1/</url>
     <content><![CDATA[<p>大模型擅长理解意图和生成文本，但它无法仅靠参数知识读取本机文件、查询实时天气、访问企业数据库，也不能真正执行 SQL。让模型完成这些任务，关键不是让它“知道更多”，而是给它一套可发现、可选择、可执行的工具。</p>
 <p>Function Calling 解决的是模型如何表达“我要调用哪个函数、参数是什么”；MCP（Model Context Protocol）进一步解决工具、数据源和 AI 应用之间如何通过统一协议连接。</p>
-<p>这篇文章整理自知乎知学堂课程 <strong>《Function Calling 与 MCP》</strong>。课程通过 ChatBI、Qwen-Agent、高德地图、Tavily 和本地文件工具，演示了从函数调用到 MCP 服务的完整过程。本文也结合当前官方文档校正了课程中的部分历史表述，区分教学演示与现行规范。<a href="https://www.zhihu.com/xen/market/training/training-video/2043036394558338337/2088281600744240913?education_channel_code=ZHZN-d62bb90dfad9e02">cite:1</a></p>
+<p>本文通过 ChatBI、Qwen-Agent、高德地图、Tavily 和本地文件工具等案例，梳理从函数调用到 MCP 服务的完整过程，并结合当前官方文档，区分示例实现与现行规范。</p>
 <span id="more"></span>
 
 <h2 id="一、Function-Calling-不是让模型执行代码"><a href="#一、Function-Calling-不是让模型执行代码" class="headerlink" title="一、Function Calling 不是让模型执行代码"></a>一、Function Calling 不是让模型执行代码</h2><p>Function Calling 最容易被误解成“模型会调用函数”。实际上，模型通常只负责两件事：</p>
@@ -2034,7 +2032,7 @@
 <li>服务端始终重新校验模型生成的参数。</li>
 </ul>
 <p>OpenAI Agents SDK 对工具的抽象也遵循相同思路：函数的名称、描述和输入 Schema 暴露给模型，模型产生调用请求，运行时负责执行。<a href="https://openai.github.io/openai-agents-js/guides/tools/">cite:4</a></p>
-<h2 id="三、ChatBI：把自然语言连接到确定性系统"><a href="#三、ChatBI：把自然语言连接到确定性系统" class="headerlink" title="三、ChatBI：把自然语言连接到确定性系统"></a>三、ChatBI：把自然语言连接到确定性系统</h2><p>课程用 ChatBI 展示了一个典型链路：</p>
+<h2 id="三、ChatBI：把自然语言连接到确定性系统"><a href="#三、ChatBI：把自然语言连接到确定性系统" class="headerlink" title="三、ChatBI：把自然语言连接到确定性系统"></a>三、ChatBI：把自然语言连接到确定性系统</h2><p>以 ChatBI 为例，一个典型链路是：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">“统计各产品上月销售额”</span><br><span class="line">          ↓</span><br><span class="line">模型生成 SQL 或查询参数</span><br><span class="line">          ↓</span><br><span class="line">应用执行数据库查询</span><br><span class="line">          ↓</span><br><span class="line">查询结果返回模型</span><br><span class="line">          ↓</span><br><span class="line">模型解释结果</span><br></pre></td></tr></table></figure>
 
 <p>这里的大模型适合做两件事：</p>
@@ -2052,7 +2050,7 @@
 <li>对聚合口径、时区和空值规则做显式定义。</li>
 </ol>
 <p>Function Calling 让模型参与决策，但不能替代业务系统的安全边界。</p>
-<h2 id="四、不要把一切都包装成-Agent"><a href="#四、不要把一切都包装成-Agent" class="headerlink" title="四、不要把一切都包装成 Agent"></a>四、不要把一切都包装成 Agent</h2><p>课程提出了一个重要判断：工具的输入和输出越稳定，越适合被另一个 Agent 调用。</p>
+<h2 id="四、不要把一切都包装成-Agent"><a href="#四、不要把一切都包装成-Agent" class="headerlink" title="四、不要把一切都包装成 Agent"></a>四、不要把一切都包装成 Agent</h2><p>工具的输入和输出越稳定，越适合被另一个 Agent 调用。</p>
 <p>数据库查询、天气接口、文件读取、计算函数都具有相对明确的契约。相反，把“写一篇文章”“生成一张图”或“翻译得更自然”简单包装成 Agent-to-Agent 工具，输入输出往往仍然是开放文本，调用方很难验证结果是否满足要求。</p>
 <p>可以用三个问题判断是否值得工具化：</p>
 <ol>
@@ -2063,7 +2061,7 @@
 <p>如果三个问题都无法回答，增加一层 Agent 通常只是转移不确定性，而不是减少复杂度。更稳妥的优先级是：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">确定性函数 / 数据接口</span><br><span class="line">        ↓</span><br><span class="line">有明确契约的模型工具</span><br><span class="line">        ↓</span><br><span class="line">开放式 Agent 协作</span><br></pre></td></tr></table></figure>
 
-<h2 id="五、Qwen-Agent-如何组织工具调用"><a href="#五、Qwen-Agent-如何组织工具调用" class="headerlink" title="五、Qwen-Agent 如何组织工具调用"></a>五、Qwen-Agent 如何组织工具调用</h2><p>课程随后使用 Qwen-Agent 演示工具注册和执行。其核心仍是标准闭环：</p>
+<h2 id="五、Qwen-Agent-如何组织工具调用"><a href="#五、Qwen-Agent-如何组织工具调用" class="headerlink" title="五、Qwen-Agent 如何组织工具调用"></a>五、Qwen-Agent 如何组织工具调用</h2><p>使用 Qwen-Agent 可以实现工具注册和执行。其核心仍是标准闭环：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">工具实现 → 注册到 Agent → 模型选择工具</span><br><span class="line">    ↑                         ↓</span><br><span class="line">真实执行 ← 参数解析与校验 ← 调用请求</span><br></pre></td></tr></table></figure>
 
 <p>Qwen-Agent 支持内置工具、自定义工具和 MCP 服务。当前官方指南中，MCP 服务可以通过配置加入工具列表，由框架完成工具发现和调用适配。<a href="https://qwenlm.github.io/Qwen-Agent/en/guide/core_moduls/mcp/">cite:5</a></p>
@@ -2115,7 +2113,7 @@
 <p>Function Calling 和 MCP 不是替代关系。Function Calling 是模型与单次工具调用之间的交互机制；MCP 是应用与能力提供方之间的协议和生命周期。</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Function Calling：模型如何表达“调用什么”</span><br><span class="line">MCP：应用如何发现、连接并调用标准化能力</span><br></pre></td></tr></table></figure>
 
-<h2 id="七、FastMCP：把本地函数暴露为服务"><a href="#七、FastMCP：把本地函数暴露为服务" class="headerlink" title="七、FastMCP：把本地函数暴露为服务"></a>七、FastMCP：把本地函数暴露为服务</h2><p>课程使用 FastMCP 封装本地桌面上的文本文件能力，例如统计 <code>.txt</code> 文件数量、读取指定文件内容。简化后的形式如下：</p>
+<h2 id="七、FastMCP：把本地函数暴露为服务"><a href="#七、FastMCP：把本地函数暴露为服务" class="headerlink" title="七、FastMCP：把本地函数暴露为服务"></a>七、FastMCP：把本地函数暴露为服务</h2><p>可以使用 FastMCP 封装本地桌面上的文本文件能力，例如统计 <code>.txt</code> 文件数量、读取指定文件内容。简化后的形式如下：</p>
 <figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">from</span> fastmcp <span class="keyword">import</span> FastMCP</span><br><span class="line"></span><br><span class="line">mcp = FastMCP(<span class="string">&quot;desktop-text-tools&quot;</span>)</span><br><span class="line"></span><br><span class="line"><span class="meta">@mcp.tool</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">count_text_files</span>(<span class="params">directory: <span class="built_in">str</span></span>) -&gt; <span class="built_in">int</span>:</span><br><span class="line">    <span class="string">&quot;&quot;&quot;统计目录中的 txt 文件数量。&quot;&quot;&quot;</span></span><br><span class="line">    ...</span><br><span class="line"></span><br><span class="line"><span class="meta">@mcp.tool</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">read_text_file</span>(<span class="params">path: <span class="built_in">str</span></span>) -&gt; <span class="built_in">str</span>:</span><br><span class="line">    <span class="string">&quot;&quot;&quot;读取指定 txt 文件。&quot;&quot;&quot;</span></span><br><span class="line">    ...</span><br></pre></td></tr></table></figure>
 
 <p>装饰器把普通函数转为 MCP Tool，框架根据函数签名、类型注解和文档生成工具定义。Client 连接后先发现工具，再按协议发起调用。</p>
@@ -2161,7 +2159,7 @@
 <td>Streamable HTTP</td>
 </tr>
 </tbody></table>
-<h2 id="九、外部-MCP-与自建-MCP"><a href="#九、外部-MCP-与自建-MCP" class="headerlink" title="九、外部 MCP 与自建 MCP"></a>九、外部 MCP 与自建 MCP</h2><p>课程演示了两类 MCP：</p>
+<h2 id="九、外部-MCP-与自建-MCP"><a href="#九、外部-MCP-与自建-MCP" class="headerlink" title="九、外部 MCP 与自建 MCP"></a>九、外部 MCP 与自建 MCP</h2><p>按服务来源，可以区分两类 MCP 服务：</p>
 <p><strong>外部 MCP 服务</strong>：例如地图、搜索等服务。开发者主要负责配置、认证和权限控制，不需要自己实现底层能力。</p>
 <p><strong>自建 MCP Server</strong>：例如本地文件、企业数据库或内部业务系统。开发者需要定义工具契约、实现逻辑并维护部署。</p>
 <p>接入第三方 MCP 时，应把它视为外部依赖而不是“可信插件”：</p>
@@ -2246,7 +2244,6 @@
 </ul>
 <p>先把函数契约和安全边界做好，再考虑协议化和服务化。工具数量不是 Agent 能力的核心指标，能够稳定完成任务才是。</p>
 <h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ol>
-<li><a href="https://www.zhihu.com/xen/market/training/training-video/2043036394558338337/2088281600744240913?education_channel_code=ZHZN-d62bb90dfad9e02">知乎知学堂：《Function Calling 与 MCP》</a></li>
 <li><a href="https://www.anthropic.com/news/model-context-protocol">Anthropic：Introducing the Model Context Protocol</a></li>
 <li><a href="https://modelcontextprotocol.io/docs/draft/learn/architecture">Model Context Protocol：Architecture Overview</a></li>
 <li><a href="https://openai.github.io/openai-agents-js/guides/tools/">OpenAI Agents SDK：Tools</a></li>
@@ -2462,7 +2459,7 @@
     <url>/2026/11/14/KV-Cache%E4%B8%8EPrompt-Caching-%E4%B8%BA%E4%BB%80%E4%B9%88%E7%A8%B3%E5%AE%9A%E5%89%8D%E7%BC%80%E8%83%BD%E9%99%8D%E4%BD%8EAgent%E6%88%90%E6%9C%AC/</url>
     <content><![CDATA[<p>长时间运行的 Agent 有一个很容易被忽略的成本来源：每一轮调用模型时，系统提示词、工具定义、项目说明和历史消息都会再次出现在输入中。</p>
 <p>如果其中有 2 万个 Token 在 50 轮中保持不变，那么仅这段稳定内容就会累计形成 100 万个输入 Token。Prompt Caching 的价值，就是识别并复用这些相同前缀已经完成的计算。</p>
-<p>小红书作者“万有引力 AI”的视频《KV Cache 超轻入门，一篇就够了》围绕这一问题，介绍了 KV Cache、Prompt Caching，以及 Claude Code 如何通过稳定前缀提高缓存复用率。[cite:1] 本文在视频内容基础上，结合 Anthropic、Hugging Face、AWS 与案例原文，进一步区分几个经常混用的概念，并整理成可直接应用到 Agent 系统的工程方法。</p>
+<p>本文结合 Anthropic、Hugging Face、AWS 与案例原文，介绍 KV Cache、Prompt Caching，以及 Claude Code 如何通过稳定前缀提高缓存复用率，进一步区分几个经常混用的概念，并整理成可直接应用到 Agent 系统的工程方法。</p>
 <span id="more"></span>
 
 <h2 id="一、先区分三个容易混用的概念"><a href="#一、先区分三个容易混用的概念" class="headerlink" title="一、先区分三个容易混用的概念"></a>一、先区分三个容易混用的概念</h2><p>KV Cache、Prefix Caching 和 Prompt Caching 有关联，但不是同一个层次的概念。</p>
@@ -2566,7 +2563,7 @@
 <li>动态后缀占总输入的比例；</li>
 <li>是否频繁改变缓存断点之前的内容。</li>
 </ul>
-<h2 id="五、92-命中率和-81-降本意味着什么"><a href="#五、92-命中率和-81-降本意味着什么" class="headerlink" title="五、92% 命中率和 81% 降本意味着什么"></a>五、92% 命中率和 81% 降本意味着什么</h2><p>视频引用了 Daily Dose of Data Science 对 Claude Code 的分析：一项跟踪案例处理了约 200 万输入 Token，其中约 184 万 Token 属于可复用前缀，前缀复用率约为 92%。按当时 Claude Sonnet 4.5 的价格估算，无缓存成本约为 6 美元，使用缓存后约为 1.15 美元，下降约 81%。[cite:5]</p>
+<h2 id="五、92-命中率和-81-降本意味着什么"><a href="#五、92-命中率和-81-降本意味着什么" class="headerlink" title="五、92% 命中率和 81% 降本意味着什么"></a>五、92% 命中率和 81% 降本意味着什么</h2><p>Daily Dose of Data Science 对 Claude Code 的分析中，一项跟踪案例处理了约 200 万输入 Token，其中约 184 万 Token 属于可复用前缀，前缀复用率约为 92%。按当时 Claude Sonnet 4.5 的价格估算，无缓存成本约为 6 美元，使用缓存后约为 1.15 美元，下降约 81%。[cite:5]</p>
 <p>这个数字来自 LMCache 团队对一次 Claude Code 任务流量的分析。原始实验包含 92 次 LLM 调用，运行约 13 分钟，任务来自 SWE-bench Verified；不同阶段的共享前缀比例从 92% 到接近 98%。[cite:6]</p>
 <p>因此，这组数字应该被理解为：</p>
 <blockquote>
@@ -2653,8 +2650,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">固定工具和系统规则</span><br><span class="line">→ 稳定项目上下文</span><br><span class="line">→ 追加对话与工具结果</span><br><span class="line">→ 监控真实缓存占比</span><br></pre></td></tr></table></figure>
 
 <p>当稳定内容足够长、调用轮次足够多时，Prompt Caching 可以同时降低成本和首 Token 延迟。反过来，如果系统提示词、工具 Schema 或前缀顺序持续变化，缓存写入费用反而可能成为额外开销。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] 万有引力 AI，<a href="https://www.xiaohongshu.com/explore/69fc9f540000000038021597">KV Cache 超轻入门，一篇就够了</a>。</p>
-<p>[cite:2] Hugging Face Transformers, <a href="https://github.com/huggingface/transformers/blob/main/docs/source/en/cache_explanation.md">How caching works</a>.</p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:2] Hugging Face Transformers, <a href="https://github.com/huggingface/transformers/blob/main/docs/source/en/cache_explanation.md">How caching works</a>.</p>
 <p>[cite:3] AWS Prescriptive Guidance, <a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/gen-ai-inference-architecture-and-best-practices-on-aws/how-ai-inference-works.html">How AI Inference works</a>, 2026-02-11.</p>
 <p>[cite:4] Anthropic, <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Prompt caching</a>, accessed 2026-11-14.</p>
 <p>[cite:5] Daily Dose of Data Science, <a href="https://www.dailydoseofds.com/p/prompt-caching-in-llms/">Prompt Caching in LLMs!</a>, 2026-03-10.</p>
@@ -3240,10 +3236,10 @@
     <url>/2026/11/02/AI-Coding%E6%97%B6%E4%BB%A3%E7%9A%84%E5%9B%A2%E9%98%9F%E9%87%8D%E6%96%B0%E5%88%86%E5%B7%A5%E4%B8%8E%E5%8D%8F%E4%BD%9C/</url>
     <content><![CDATA[<p>AI Coding 带来的变化，不只是程序员写代码更快。</p>
 <p>当一个人可以借助 Coding Agent 完成过去需要多人配合的工作时，生产力的变化会继续传导到团队结构、岗位边界和协作方式。产品经理、前端、后端、测试、运维和架构师不会在一夜之间消失，但他们之间“传递什么、共同决定什么、由谁验证结果”都需要重新设计。</p>
-<p>这篇文章整理自陈博士的课程 <strong>《AI Coding 中的团队重新分工与新协作模式》</strong>。课程从一人公司和小规模团队讲起，重点讨论了自然语言交互、岗位能力融合、Spec 驱动协作、Agent 反馈循环，以及多人开发中的冲突控制。[cite:1]</p>
+<p>本文从一人公司和小规模团队出发，讨论自然语言交互、岗位能力融合、Spec 驱动协作、Agent 反馈循环，以及多人开发中的冲突控制。</p>
 <span id="more"></span>
 
-<h2 id="一、真正改变的不是工具，而是生产关系"><a href="#一、真正改变的不是工具，而是生产关系" class="headerlink" title="一、真正改变的不是工具，而是生产关系"></a>一、真正改变的不是工具，而是生产关系</h2><p>课程先提出了一个背景：AI 降低了软件生产的单位成本，使一人公司和小规模团队变得更可行。</p>
+<h2 id="一、真正改变的不是工具，而是生产关系"><a href="#一、真正改变的不是工具，而是生产关系" class="headerlink" title="一、真正改变的不是工具，而是生产关系"></a>一、真正改变的不是工具，而是生产关系</h2><p>一个重要背景是：AI 降低了软件生产的单位成本，使一人公司和小规模团队变得更可行。</p>
 <p>但“一个人能写更多代码”并不是结论。更重要的问题是：</p>
 <ul>
 <li>原来十个人完成的工作，现在需要几个人？</li>
@@ -3255,7 +3251,7 @@
 <p>因此，AI Coding 的落地顺序不应该是“先买工具，再按人头计算节省了多少成本”，而应该是：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">生产力变化</span><br><span class="line">    ↓</span><br><span class="line">重新划分工作边界</span><br><span class="line">    ↓</span><br><span class="line">重写岗位之间的协作契约</span><br><span class="line">    ↓</span><br><span class="line">再调整团队结构与人数</span><br></pre></td></tr></table></figure>
 
-<h2 id="二、从-CLI、GUI-到-LLM：人与软件的接口变了"><a href="#二、从-CLI、GUI-到-LLM：人与软件的接口变了" class="headerlink" title="二、从 CLI、GUI 到 LLM：人与软件的接口变了"></a>二、从 CLI、GUI 到 LLM：人与软件的接口变了</h2><p>课程用三代交互方式解释了这次变化。</p>
+<h2 id="二、从-CLI、GUI-到-LLM：人与软件的接口变了"><a href="#二、从-CLI、GUI-到-LLM：人与软件的接口变了" class="headerlink" title="二、从 CLI、GUI 到 LLM：人与软件的接口变了"></a>二、从 CLI、GUI 到 LLM：人与软件的接口变了</h2><p>可以用三代交互方式解释这次变化。</p>
 <h3 id="CLI：人必须学会机器的表达"><a href="#CLI：人必须学会机器的表达" class="headerlink" title="CLI：人必须学会机器的表达"></a>CLI：人必须学会机器的表达</h3><p>命令行界面要求使用者记住精确指令：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">ls</span><br><span class="line">rm</span><br><span class="line">format</span><br></pre></td></tr></table></figure>
 
@@ -3273,7 +3269,7 @@
 <li>订单与支付服务之间如何保证一致性。</li>
 </ul>
 <p>LLM 降低了表达门槛，却没有消灭需求分析。恰恰相反，它让“把模糊目标变成可验证约束”的能力更加重要。</p>
-<h2 id="三、岗位不会简单消失，而是向上下游延伸"><a href="#三、岗位不会简单消失，而是向上下游延伸" class="headerlink" title="三、岗位不会简单消失，而是向上下游延伸"></a>三、岗位不会简单消失，而是向上下游延伸</h2><p>课程认为，AI 首先打破的是专业岗位之间最坚固的墙。</p>
+<h2 id="三、岗位不会简单消失，而是向上下游延伸"><a href="#三、岗位不会简单消失，而是向上下游延伸" class="headerlink" title="三、岗位不会简单消失，而是向上下游延伸"></a>三、岗位不会简单消失，而是向上下游延伸</h2><p>AI 正在改变专业岗位之间的能力边界。</p>
 <p>过去，产品负责需求，前端负责交互，后端负责业务逻辑和数据，测试负责验收，运维负责运行。AI Coding 让每个角色都能跨过原来的一部分边界，于是团队出现“左右移动”：</p>
 <table>
 <thead>
@@ -3340,22 +3336,22 @@
 <li>判断产出是否真的解决了业务问题。</li>
 </ul>
 <p>GitHub 与 Accenture 的企业研究观察到，使用 Copilot 的参与者在 Pull Request、合并率和成功构建等指标上有所改善，但这项研究依然依赖代码评审和 CI 测试来判断产出质量。[cite:4] AI 提高生成速度后，评审、测试和运行反馈不是可以省略的成本，而是防止错误被更快放大的必要机制。</p>
-<p>课程用“无效成功”概括了一个常见风险：</p>
+<p>“无效成功”可以概括一个常见风险：</p>
 <blockquote>
 <p>AI 看起来帮人把事情做成了，但人在过程中没有积累对系统的理解，结果也没有经过足够验证。</p>
 </blockquote>
 <p>例如，Agent 修复了页面加载问题，却引入了不合适的鉴权方式；解决了局部数据库问题，却破坏了连接管理；让功能运行起来，却没有解释隐藏规则和异常路径。结果表面可用，系统知识却没有沉淀，下一次修改仍然只能重新猜测。</p>
-<h2 id="六、不要只检查最终答案，要建立执行与反馈循环"><a href="#六、不要只检查最终答案，要建立执行与反馈循环" class="headerlink" title="六、不要只检查最终答案，要建立执行与反馈循环"></a>六、不要只检查最终答案，要建立执行与反馈循环</h2><p>课程给出了一种更接近工程实践的循环：</p>
+<h2 id="六、不要只检查最终答案，要建立执行与反馈循环"><a href="#六、不要只检查最终答案，要建立执行与反馈循环" class="headerlink" title="六、不要只检查最终答案，要建立执行与反馈循环"></a>六、不要只检查最终答案，要建立执行与反馈循环</h2><p>一种更接近工程实践的循环是：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">观察 → 判断 → 补充信息 → 执行 → 核对 → 再观察</span><br></pre></td></tr></table></figure>
 
 <p>人不能只在最后问“结果对不对”，还需要在关键节点注入业务背景、隐藏规则和异常情况。</p>
-<p>课程专门分析了一个看起来很巧妙、实际却容易失效的做法：</p>
+<p>有一种看起来很巧妙、实际却容易失效的做法：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Agent A：实现任务</span><br><span class="line">Agent B：评估 Agent A 的产出</span><br><span class="line">Agent A：根据反馈继续修正</span><br></pre></td></tr></table></figure>
 
 <p>如果人完全退出，两个 Agent 只使用同一批初始信息，这个循环就像“左脚踩右脚”。无论迭代多少次，系统都不会凭空获得新的业务背景；一旦初始规则或标准答案存在偏差，循环只会反复强化同一个方向。</p>
 <p>问题不在于角色分离本身，而在于反馈是否带来了<strong>新的有效信息</strong>。评估 Agent 必须连接真实的 Spec、自动测试、运行日志、用户反馈和人工判断。人仍然需要处理目标、边界和冲突，并在观察到异常时补充隐藏规则。</p>
 <p>Anthropic 在长时间运行 Coding Agent 的实践中也发现，Agent 容易一次做得太多、过早宣布完成，或在没有端到端验证时将功能标记为成功。其改进方法包括维护结构化功能清单、每次只推进一个功能、记录进度、保留 Git 历史，并在标记完成前进行真实的端到端测试。[cite:5]</p>
-<h2 id="七、AI-不会一次性替换整个系统"><a href="#七、AI-不会一次性替换整个系统" class="headerlink" title="七、AI 不会一次性替换整个系统"></a>七、AI 不会一次性替换整个系统</h2><p>课程提出了一个重要判断：传统系统仍然会长期存在，AI 会逐步进入系统并成为其中一部分。</p>
+<h2 id="七、AI-不会一次性替换整个系统"><a href="#七、AI-不会一次性替换整个系统" class="headerlink" title="七、AI 不会一次性替换整个系统"></a>七、AI 不会一次性替换整个系统</h2><p>传统系统仍然会长期存在，AI 会逐步进入系统并成为其中一部分。</p>
 <p>可以把演进理解为：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">阶段一：传统系统为主，AI 是外部开发工具</span><br><span class="line">阶段二：AI 参与需求、开发、测试和运行反馈</span><br><span class="line">阶段三：部分产品能力直接由 Agent 在系统内完成</span><br></pre></td></tr></table></figure>
 
@@ -3369,7 +3365,7 @@
 <li>谁对最终结果负责。</li>
 </ul>
 <h2 id="八、多人协作应该围绕边界和-Spec-展开"><a href="#八、多人协作应该围绕边界和-Spec-展开" class="headerlink" title="八、多人协作应该围绕边界和 Spec 展开"></a>八、多人协作应该围绕边界和 Spec 展开</h2><p>AI 提高了单人的输出速度，也会增加多人并行时的冲突。如果每个人都让 Agent 同时修改共享代码，团队只会更快地产生合并冲突和重复方案。</p>
-<p>课程给出了四条原则：</p>
+<p>团队分工可以遵循四条原则：</p>
 <ol>
 <li><p><strong>先理清系统结构，再分工</strong><br>以清晰的模块、接口和数据边界实现解耦。</p>
 </li>
@@ -3383,7 +3379,7 @@
 <p>这里的 Spec 不是一份静态长文档，而是一组可以被执行和验证的约束：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">目标 + 非目标</span><br><span class="line">用户场景</span><br><span class="line">状态与数据结构</span><br><span class="line">模块和接口边界</span><br><span class="line">异常与降级策略</span><br><span class="line">验收条件</span><br><span class="line">测试方式</span><br></pre></td></tr></table></figure>
 
-<h2 id="九、一套可执行的-AI-Coding-协作流程"><a href="#九、一套可执行的-AI-Coding-协作流程" class="headerlink" title="九、一套可执行的 AI Coding 协作流程"></a>九、一套可执行的 AI Coding 协作流程</h2><p>结合课程内容，可以将一次功能开发整理为七个步骤。</p>
+<h2 id="九、一套可执行的-AI-Coding-协作流程"><a href="#九、一套可执行的-AI-Coding-协作流程" class="headerlink" title="九、一套可执行的 AI Coding 协作流程"></a>九、一套可执行的 AI Coding 协作流程</h2><p>一次功能开发可以整理为七个步骤。</p>
 <h3 id="1-先定义问题"><a href="#1-先定义问题" class="headerlink" title="1. 先定义问题"></a>1. 先定义问题</h3><p>写清用户是谁、问题是否真实、业务为什么愿意为它投入，以及什么结果才算成功。</p>
 <h3 id="2-制作最小-Demo"><a href="#2-制作最小-Demo" class="headerlink" title="2. 制作最小 Demo"></a>2. 制作最小 Demo</h3><p>用 AI 快速做出可操作原型，验证用户路径和核心假设。Demo 只需要覆盖关键场景，不追求完整工程质量。</p>
 <h3 id="3-把共识转成-Spec"><a href="#3-把共识转成-Spec" class="headerlink" title="3. 把共识转成 Spec"></a>3. 把共识转成 Spec</h3><p>记录范围、状态、数据、接口、异常路径和验收条件。产品、研发、测试和运维共同补充约束。</p>
@@ -3392,7 +3388,7 @@
 <h3 id="6-做端到端验证"><a href="#6-做端到端验证" class="headerlink" title="6. 做端到端验证"></a>6. 做端到端验证</h3><p>不要只看单元测试或最终页面。需要验证真实用户路径、数据变化、失败恢复和运行指标。</p>
 <h3 id="7-沉淀组织知识"><a href="#7-沉淀组织知识" class="headerlink" title="7. 沉淀组织知识"></a>7. 沉淀组织知识</h3><p>将架构决策、失败原因、测试方法和运行约束写入仓库，让下一次人或 Agent 不必重新推理。</p>
 <h2 id="十、管理者应该优化系统，而不是只压缩人数"><a href="#十、管理者应该优化系统，而不是只压缩人数" class="headerlink" title="十、管理者应该优化系统，而不是只压缩人数"></a>十、管理者应该优化系统，而不是只压缩人数</h2><p>AI 能力提升后，管理者很容易直接提出：“原来十个人，现在几个人就够了？”</p>
-<p>课程提醒，单纯减少人数可能同时删除系统所需的隐性知识。更稳妥的做法是先观察：</p>
+<p>单纯减少人数可能同时删除系统所需的隐性知识。更稳妥的做法是先观察：</p>
 <ul>
 <li>哪些工作只是重复翻译和手工搬运；</li>
 <li>哪些角色承担了关键判断与风险控制；</li>
@@ -3405,8 +3401,7 @@
 <p>产品经理需要从描述需求走向证明设计，开发者需要从实现任务走向定义和验证系统，测试与运维需要更早进入约束设计，技术负责人则要维护边界、Spec、质量门禁和反馈循环。</p>
 <p>小团队确实可能完成过去大团队才能完成的工作，但前提不是每个人都做所有事情，而是让分工建立在清晰的系统边界上，让协作建立在可执行的 Spec 上，让 AI 的每一次产出都进入验证和知识沉淀循环。</p>
 <p>AI 可以提高成功速度。只有组织同时保留判断、验证和学习能力，这种成功才不是“无效成功”。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.zhihu.com/xen/market/training/training-video/2043036294981357731/2045902728153536408">知乎知学堂：AI Coding 中的团队重新分工与新协作模式</a></p>
-<p>[cite:2] <a href="https://dora.dev/research/2025/dora-report/">DORA：State of AI-assisted Software Development 2025</a></p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:2] <a href="https://dora.dev/research/2025/dora-report/">DORA：State of AI-assisted Software Development 2025</a></p>
 <p>[cite:3] <a href="https://github.blog/news-insights/research/survey-ai-wave-grows/">GitHub：The AI wave continues to grow on software development teams</a></p>
 <p>[cite:4] <a href="https://github.blog/news-insights/research/research-quantifying-github-copilots-impact-in-the-enterprise-with-accenture/">GitHub：Quantifying GitHub Copilot’s impact in the enterprise with Accenture</a></p>
 <p>[cite:5] <a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Anthropic：Effective harnesses for long-running agents</a></p>
@@ -4009,7 +4004,7 @@
 <p>这时，问题就从“怎样调用一个模型”变成了：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">怎样在自有算力上运行模型</span><br><span class="line">    ↓</span><br><span class="line">怎样把模型封装成稳定的推理服务</span><br><span class="line">    ↓</span><br><span class="line">怎样让 Claude Code 使用这个服务</span><br></pre></td></tr></table></figure>
 
-<p>这篇文章整理自陈博士的课程 <strong>《在华为昇腾算力平台上部署 DeepSeek 模型，并连通本地 Claude Code》</strong>。课程先解释 DeepSeek V4 的 Agent、注意力和缓存设计，再通过 <code>vLLM-Ascend</code> 完成部署与压测，最后把服务接入 Claude Code。[cite:1]</p>
+<p>本文先解释 DeepSeek V4 的 Agent、注意力和缓存设计，再梳理通过 <code>vLLM-Ascend</code> 完成部署与压测的方法，最后介绍如何把服务接入 Claude Code。</p>
 <span id="more"></span>
 
 <h2 id="一、为什么选择-DeepSeek-V4-做-Coding-Agent"><a href="#一、为什么选择-DeepSeek-V4-做-Coding-Agent" class="headerlink" title="一、为什么选择 DeepSeek V4 做 Coding Agent"></a>一、为什么选择 DeepSeek V4 做 Coding Agent</h2><p>DeepSeek V4 不只是一次通用能力升级。官方说明中专门提到，它针对 Claude Code、OpenClaw、OpenCode 和 CodeBuddy 等 Agent 产品进行了适配，在代码与文档生成任务上提升明显。[cite:2]</p>
@@ -4040,7 +4035,7 @@
 </tr>
 </tbody></table>
 <p>私有部署并不意味着一定要选择参数最大的模型。团队更应该根据硬件容量、并发、首 Token 延迟和任务难度选择版本。</p>
-<h2 id="二、长上下文为什么首先是一个显存问题"><a href="#二、长上下文为什么首先是一个显存问题" class="headerlink" title="二、长上下文为什么首先是一个显存问题"></a>二、长上下文为什么首先是一个显存问题</h2><p>课程用 Attention 和 KV Cache 的计算过程解释了长上下文的成本。</p>
+<h2 id="二、长上下文为什么首先是一个显存问题"><a href="#二、长上下文为什么首先是一个显存问题" class="headerlink" title="二、长上下文为什么首先是一个显存问题"></a>二、长上下文为什么首先是一个显存问题</h2><p>Attention 和 KV Cache 的计算过程可以帮助理解长上下文的成本。</p>
 <p>自回归生成每个新 Token 时，模型都需要参考前面的上下文。如果重复计算所有历史 Token，代价会非常高。因此推理引擎会保存历史 Token 的 Key 和 Value，这就是 KV Cache。</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">模型权重：决定模型本身需要多少显存</span><br><span class="line">KV Cache：随上下文长度、并发和层数增长</span><br><span class="line">运行缓冲区：算子、通信和临时张量需要的空间</span><br></pre></td></tr></table></figure>
 
@@ -4083,14 +4078,14 @@
 </li>
 </ol>
 <p>以 Atlas 800I A2 为例，官方规格为 8 个昇腾 910 模组，并提供 8 × 64 GB 或 8 × 32 GB 片上内存配置，适合大模型推理和多卡并行。[cite:7]</p>
-<h2 id="六、用官方镜像隔离推理环境"><a href="#六、用官方镜像隔离推理环境" class="headerlink" title="六、用官方镜像隔离推理环境"></a>六、用官方镜像隔离推理环境</h2><p>课程选择 <code>vLLM-Ascend</code> 完成部署。标准流程是：</p>
+<h2 id="六、用官方镜像隔离推理环境"><a href="#六、用官方镜像隔离推理环境" class="headerlink" title="六、用官方镜像隔离推理环境"></a>六、用官方镜像隔离推理环境</h2><p>使用 <code>vLLM-Ascend</code> 部署时，标准流程是：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">拉取匹配硬件的镜像</span><br><span class="line">    ↓</span><br><span class="line">将 NPU 设备和驱动目录映射进容器</span><br><span class="line">    ↓</span><br><span class="line">挂载模型缓存目录</span><br><span class="line">    ↓</span><br><span class="line">在容器内验证 torch.npu</span><br><span class="line">    ↓</span><br><span class="line">启动 vllm serve</span><br></pre></td></tr></table></figure>
 
 <p>容器启动后应先验证环境，而不是直接加载大模型：</p>
 <figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">npu-smi info</span><br><span class="line"></span><br><span class="line">python3 - &lt;&lt;<span class="string">&#x27;PY&#x27;</span></span><br><span class="line">import torch</span><br><span class="line">import vllm</span><br><span class="line">import vllm_ascend</span><br><span class="line"></span><br><span class="line">assert torch.npu.is_available()</span><br><span class="line"><span class="built_in">print</span>(<span class="string">&quot;vLLM Ascend environment: OK&quot;</span>)</span><br><span class="line">PY</span><br></pre></td></tr></table></figure>
 
 <p>vLLM-Ascend 官方快速开始同时给出了 A2、A3 和其他 Atlas 产品的设备映射方式。A3 采用双 DIE 设计，容器设备映射方式与 A2 不同，不能直接复制参数。[cite:5]</p>
-<h2 id="七、启动-DeepSeek-V4-推理服务"><a href="#七、启动-DeepSeek-V4-推理服务" class="headerlink" title="七、启动 DeepSeek V4 推理服务"></a>七、启动 DeepSeek V4 推理服务</h2><p>课程实际部署的是 <strong>DeepSeek-V4-Flash W8A8 MTP</strong> 量化模型。模型文件约 300 多 GB，运行在 8 张 64 GB NPU 上，并使用 <code>TP=8</code>。真正启动服务时，还需要根据模型和硬件设置并行度、上下文、显存利用率与量化方式。核心命令形态如下：</p>
+<h2 id="七、启动-DeepSeek-V4-推理服务"><a href="#七、启动-DeepSeek-V4-推理服务" class="headerlink" title="七、启动 DeepSeek V4 推理服务"></a>七、启动 DeepSeek V4 推理服务</h2><p>以 <strong>DeepSeek-V4-Flash W8A8 MTP</strong> 量化模型的部署案例为例：模型文件约 300 多 GB，运行在 8 张 64 GB NPU 上，并使用 <code>TP=8</code>。真正启动服务时，还需要根据模型和硬件设置并行度、上下文、显存利用率与量化方式。核心命令形态如下：</p>
 <figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">vllm serve /path/to/DeepSeek-V4-Flash \</span><br><span class="line">  --host 0.0.0.0 \</span><br><span class="line">  --port 8000 \</span><br><span class="line">  --served-model-name DS \</span><br><span class="line">  --tensor-parallel-size 8 \</span><br><span class="line">  --enable-expert-parallel \</span><br><span class="line">  --quantization ascend \</span><br><span class="line">  --max-model-len 65536 \</span><br><span class="line">  --max-num-seqs 16 \</span><br><span class="line">  --gpu-memory-utilization 0.9</span><br></pre></td></tr></table></figure>
 
 <p>这些参数不能机械照抄：</p>
@@ -4099,7 +4094,7 @@
 <li><code>max-model-len</code> 越大，KV Cache 预留越多；</li>
 <li><code>max-num-batched-tokens</code> 控制一次调度可处理的 Token 总量；</li>
 <li><code>max-num-seqs</code> 决定可同时调度的序列规模；</li>
-<li><code>gpu-memory-utilization</code> 通常可从 <code>0.9</code> 开始，课程也讨论了提高到 <code>0.95</code>，但过高可能导致运行时 OOM；</li>
+<li><code>gpu-memory-utilization</code> 通常可从 <code>0.9</code> 开始，也可以按实际显存余量评估是否提高到 <code>0.95</code>，但过高可能导致运行时 OOM；</li>
 <li><code>block-size</code> 会影响 KV Cache 的分配粒度；</li>
 <li><code>speculative-config</code> 用于配置 MTP 等推测解码能力；</li>
 <li>MoE 模型通常需要专家并行优化；</li>
@@ -4121,7 +4116,7 @@
 <li>思考内容和最终答案是否正确分离；</li>
 <li>长任务是否持续输出流式事件。</li>
 </ul>
-<h2 id="九、用正确指标做性能测试"><a href="#九、用正确指标做性能测试" class="headerlink" title="九、用正确指标做性能测试"></a>九、用正确指标做性能测试</h2><p>课程使用 <code>vllm bench</code> 对服务进行测试。至少应该关注四类指标：</p>
+<h2 id="九、用正确指标做性能测试"><a href="#九、用正确指标做性能测试" class="headerlink" title="九、用正确指标做性能测试"></a>九、用正确指标做性能测试</h2><p>可以使用 <code>vllm bench</code> 对服务进行测试。至少应该关注四类指标：</p>
 <table>
 <thead>
 <tr>
@@ -4148,12 +4143,12 @@
 </tbody></table>
 <p>Coding Agent 更重视 TTFT 与长序列稳定性；批处理任务更重视总吞吐。单并发下的每秒 Token 数不能代表多人同时使用时的体验。</p>
 <p>压测还要固定输入长度、输出长度、并发、数据集和缓存状态。否则两组数字没有可比性。[cite:8]</p>
-<p>课程中的一次测试使用 100 个 Prompt，总耗时约 118 秒，吞吐约为 <code>0.84 requests/s</code> 和 <code>107 tokens/s</code>，平均 TTFT 约 <code>557 ms</code>，也就是约 <code>0.557</code> 秒。这组结果适合用来确认服务可运行，不能脱离输入长度、输出长度和并发配置与其他环境直接比较。</p>
-<h2 id="十、课程为什么使用-CC-Switch"><a href="#十、课程为什么使用-CC-Switch" class="headerlink" title="十、课程为什么使用 CC-Switch"></a>十、课程为什么使用 CC-Switch</h2><p>Claude Code 通过 <code>ANTHROPIC_BASE_URL</code> 连接自定义网关时，会调用 Anthropic Messages 接口：</p>
+<p>上述部署案例的一次测试使用 100 个 Prompt，总耗时约 118 秒，吞吐约为 <code>0.84 requests/s</code> 和 <code>107 tokens/s</code>，平均 TTFT 约 <code>557 ms</code>，也就是约 <code>0.557</code> 秒。这组结果适合用来确认服务可运行，不能脱离输入长度、输出长度和并发配置与其他环境直接比较。</p>
+<h2 id="十、为什么需要-CC-Switch-转换接口"><a href="#十、为什么需要-CC-Switch-转换接口" class="headerlink" title="十、为什么需要 CC-Switch 转换接口"></a>十、为什么需要 CC-Switch 转换接口</h2><p>Claude Code 通过 <code>ANTHROPIC_BASE_URL</code> 连接自定义网关时，会调用 Anthropic Messages 接口：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">POST /v1/messages</span><br><span class="line">POST /v1/messages/count_tokens  # 可选</span><br></pre></td></tr></table></figure>
 
 <p>它还依赖流式事件顺序、工具调用字段、<code>anthropic-version</code> 和部分能力头。如果服务只实现 <code>/v1/chat/completions</code>，即使它兼容 OpenAI SDK，也不能直接被 Claude Code 使用。[cite:6]</p>
-<p>课程部署时，vLLM-Ascend 服务暴露的是 OpenAI Chat Completions 接口。因此实际链路不是让 Claude Code 直连 8000 端口，而是在本地使用 <strong>CC-Switch</strong>：</p>
+<p>当 vLLM-Ascend 服务暴露的是 OpenAI Chat Completions 接口时，可以在本地使用 <strong>CC-Switch</strong> 转换接口，而不是让 Claude Code 直接连接该服务端口：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Claude Code</span><br><span class="line">    ↓ Anthropic Messages</span><br><span class="line">本地 CC-Switch Router</span><br><span class="line">    ↓ 协议转换 + 模型名映射</span><br><span class="line">远端 vLLM-Ascend /v1/chat/completions</span><br><span class="line">    ↓</span><br><span class="line">DeepSeek-V4-Flash</span><br></pre></td></tr></table></figure>
 
 <p>CC-Switch 在这里承担两个职责：</p>
@@ -4161,7 +4156,7 @@
 <li>把 Claude Code 的 Anthropic Messages 请求转换成 OpenAI Chat Completions 请求；</li>
 <li>把 Claude Code 使用的 Sonnet、Opus、Haiku 等模型名映射到服务端注册的 <code>DS</code>。</li>
 </ul>
-<p>新版 vLLM 已提供 <code>/v1/messages</code> 和 <code>/v1/messages/count_tokens</code>。如果所用的 vLLM-Ascend 版本、模型后端和工具调用能力都已验证兼容，也可以省去转换层，让 Claude Code 直接连接服务。[cite:9] 但这属于版本相关的替代方案，不是课程演示的接入方式。</p>
+<p>新版 vLLM 已提供 <code>/v1/messages</code> 和 <code>/v1/messages/count_tokens</code>。如果所用的 vLLM-Ascend 版本、模型后端和工具调用能力都已验证兼容，也可以省去转换层，让 Claude Code 直接连接服务。[cite:9] 这属于版本相关的替代方案，需要先确认服务是否支持相应接口。</p>
 <h2 id="十一、通过-CC-Switch-接入-Claude-Code"><a href="#十一、通过-CC-Switch-接入-Claude-Code" class="headerlink" title="十一、通过 CC-Switch 接入 Claude Code"></a>十一、通过 CC-Switch 接入 Claude Code</h2><p>首先在运行 Claude Code 的本地电脑上验证远端服务可访问：</p>
 <figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl http://your-ascend-server:8000/v1/models</span><br><span class="line"></span><br><span class="line">curl http://your-ascend-server:8000/v1/chat/completions \</span><br><span class="line">  -H <span class="string">&quot;content-type: application/json&quot;</span> \</span><br><span class="line">  -d <span class="string">&#x27;&#123;</span></span><br><span class="line"><span class="string">    &quot;model&quot;: &quot;DS&quot;,</span></span><br><span class="line"><span class="string">    &quot;messages&quot;: [&#123;&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;用一句话介绍你自己&quot;&#125;],</span></span><br><span class="line"><span class="string">    &quot;max_tokens&quot;: 64</span></span><br><span class="line"><span class="string">  &#125;&#x27;</span></span><br></pre></td></tr></table></figure>
 
@@ -4169,7 +4164,7 @@
 <ol>
 <li>新建 OpenAI Chat Completions 类型的供应商配置。</li>
 <li>填写包含路径的完整接口 URL，例如 <code>http://your-ascend-server:8000/v1/chat/completions</code>。</li>
-<li>填写 API Key。课程中的服务没有启用鉴权，因此该字段可以填任意占位值；生产环境必须配置真实鉴权。</li>
+<li>填写 API Key。仅在服务未启用鉴权的本地验证环境中，才可以使用占位值；生产环境必须配置真实鉴权。</li>
 <li>将 Claude Code 可能使用的 Sonnet、Opus、Haiku 模型名全部映射到服务端模型 <code>DS</code>。</li>
 <li>启用 CC-Switch Router，并让 Claude Code 使用该本地路由。</li>
 </ol>
@@ -4186,7 +4181,7 @@
 <li><strong>流式输出</strong>：网关是否缓冲事件，导致界面长时间无响应。</li>
 </ol>
 <p>DeepSeek 官方特别说明：思考模式下携带 <code>tools</code> 的多轮请求必须完整回传历史 <code>reasoning_content</code>，否则 API 会返回错误。[cite:3]</p>
-<h2 id="十三、生产部署需要补齐的边界"><a href="#十三、生产部署需要补齐的边界" class="headerlink" title="十三、生产部署需要补齐的边界"></a>十三、生产部署需要补齐的边界</h2><p>课程完成的是一条可运行链路。进入团队环境后，还需要补齐：</p>
+<h2 id="十三、生产部署需要补齐的边界"><a href="#十三、生产部署需要补齐的边界" class="headerlink" title="十三、生产部署需要补齐的边界"></a>十三、生产部署需要补齐的边界</h2><p>完成可运行链路后，进入团队环境还需要补齐：</p>
 <ul>
 <li>API 鉴权与密钥轮换；</li>
 <li>TLS 和内网访问控制；</li>
@@ -4204,8 +4199,7 @@
 <p>最容易出现的问题不是某一条命令写错，而是层与层之间的版本、协议和容量假设不一致。</p>
 <p>更稳妥的路线是：先用官方镜像验证 NPU，再启动短上下文的最小模型服务；随后验证 OpenAI API，通过 CC-Switch 完成协议转换和模型映射，再测试流式输出与工具调用；最后才扩大上下文、提高并发并接入真实代码仓库。</p>
 <p>当这条链路建立后，Claude Code 只是本地交互入口，真正可复用的资产是一个受控、可观测、可以被多种 Agent 客户端调用的企业推理服务。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.zhihu.com/xen/market/training/training-video/2043036294981357731/2096187676999398654">知乎知学堂：在华为昇腾算力平台上部署 DeepSeek 模型，并连通本地 Claude Code</a></p>
-<p>[cite:2] <a href="https://api-docs.deepseek.com/zh-cn/news/news260424/">DeepSeek API Docs：DeepSeek-V4 预览版</a></p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:2] <a href="https://api-docs.deepseek.com/zh-cn/news/news260424/">DeepSeek API Docs：DeepSeek-V4 预览版</a></p>
 <p>[cite:3] <a href="https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/">DeepSeek API Docs：思考模式</a></p>
 <p>[cite:4] <a href="https://docs.vllm.ai/projects/ascend/zh-cn/v0.13.0/tutorials/DeepSeek-V4.html">vLLM Ascend：DeepSeek V4 部署指南</a></p>
 <p>[cite:5] <a href="https://docs.vllm.ai/projects/ascend/zh-cn/main/getting_started/quick_start.html">vLLM Ascend：快速开始</a></p>
@@ -4271,7 +4265,7 @@
     <title>把 Agent 接进飞书：从消息回调到可扩展 Gateway</title>
     <url>/2026/11/02/%E6%8A%8AAgent%E6%8E%A5%E8%BF%9B%E9%A3%9E%E4%B9%A6-%E4%BB%8E%E6%B6%88%E6%81%AF%E5%9B%9E%E8%B0%83%E5%88%B0%E5%8F%AF%E6%89%A9%E5%B1%95Gateway/</url>
     <content><![CDATA[<p>一个 Agent 在本地命令行里能回答问题，只能证明核心逻辑可以运行。要让它真正服务团队，还需要解决另一个问题：用户如何在飞书、Slack、Teams 或 Discord 中找到它，它又如何稳定地接收消息、保持会话并返回结果？</p>
-<p>这篇文章整理自陈博士的课程 <strong>《封装 Gateway 模块，让你的 Agent 和 IM 连通》</strong>。课程从飞书消息收发实验开始，逐步接入 LLM 应答、多 Agent 路由与 Gateway，并讨论了 Webhook、长连接、超时、主动推送等关键问题。[cite:1]</p>
+<p>本文从飞书消息收发开始，逐步梳理 LLM 应答、多 Agent 路由与 Gateway 的接入方法，并讨论 Webhook、长连接、超时、主动推送等关键问题。</p>
 <span id="more"></span>
 
 <h2 id="一、为什么-Agent-需要-Gateway"><a href="#一、为什么-Agent-需要-Gateway" class="headerlink" title="一、为什么 Agent 需要 Gateway"></a>一、为什么 Agent 需要 Gateway</h2><p>本地 Agent 往往是一个从 0 到 1 的实验：</p>
@@ -4290,7 +4284,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">飞书 / Slack / Teams / Discord</span><br><span class="line">             ↓</span><br><span class="line">       Channel Adapter</span><br><span class="line">             ↓</span><br><span class="line">          Gateway</span><br><span class="line">       ↙     ↓      ↘</span><br><span class="line">  Agent A  Agent B  Agent C</span><br></pre></td></tr></table></figure>
 
 <p>这种结构也与 OpenClaw 的实现思路一致：由一个长期运行的 Gateway 统一维护消息通道、客户端连接、Agent 事件和定时任务，而不是让每个 Agent 分别实现一套网络接入。[cite:4]</p>
-<h2 id="二、先分清四种消息接入方式"><a href="#二、先分清四种消息接入方式" class="headerlink" title="二、先分清四种消息接入方式"></a>二、先分清四种消息接入方式</h2><p>课程首先区分了几种容易混淆的通信方式。</p>
+<h2 id="二、先分清四种消息接入方式"><a href="#二、先分清四种消息接入方式" class="headerlink" title="二、先分清四种消息接入方式"></a>二、先分清四种消息接入方式</h2><p>首先需要区分几种容易混淆的通信方式。</p>
 <table>
 <thead>
 <tr>
@@ -4331,13 +4325,13 @@
 <p>一次普通应答可能包含：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">理解问题</span><br><span class="line">  → 检索上下文</span><br><span class="line">  → 调用模型</span><br><span class="line">  → 执行工具</span><br><span class="line">  → 再次推理</span><br><span class="line">  → 生成回复</span><br></pre></td></tr></table></figure>
 
-<p>课程用一张图说明了冲突：IM 回调可能只允许几秒，Agent 却可能需要十几秒甚至数分钟。如果在回调函数里同步等待最终答案，平台会认为投递失败并重试，用户也会看到超时。</p>
+<p>这里存在一个时间约束冲突：IM 回调可能只允许几秒，Agent 却可能需要十几秒甚至数分钟。如果在回调函数里同步等待最终答案，平台会认为投递失败并重试，用户也会看到超时。</p>
 <p>飞书要求应用在收到事件后 3 秒内返回 HTTP 200；失败事件会按间隔重试，最长重试窗口约 7.1 小时。Slack Events API 同样要求 3 秒内返回 2xx，并明确建议尽快确认事件，再交给队列异步处理。[cite:2][cite:3]</p>
 <p>因此，接入层应该采用“快速确认、异步执行、另行回复”的模式：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">IM 事件</span><br><span class="line">   ↓</span><br><span class="line">验签、解析、去重</span><br><span class="line">   ↓</span><br><span class="line">写入任务队列</span><br><span class="line">   ↓</span><br><span class="line">立即返回 200</span><br><span class="line"></span><br><span class="line">后台 Worker</span><br><span class="line">   ↓</span><br><span class="line">运行 Agent</span><br><span class="line">   ↓</span><br><span class="line">调用消息 API 回复</span><br></pre></td></tr></table></figure>
 
 <p>即使一开始只部署一个进程，也应该在代码边界上分开接收线程和 Agent 执行线程。这样才能在后续平滑替换为真正的队列与 Worker。</p>
-<h2 id="四、Channel-Adapter-只做协议转换"><a href="#四、Channel-Adapter-只做协议转换" class="headerlink" title="四、Channel Adapter 只做协议转换"></a>四、Channel Adapter 只做协议转换</h2><p>课程演示先实现 <code>FeishuChannel</code>，由它建立长连接、接收事件并调用统一的 <code>handle_message</code>。这个拆分很重要：飞书 SDK 的事件对象不应该一路渗透到 Agent 代码中。</p>
+<h2 id="四、Channel-Adapter-只做协议转换"><a href="#四、Channel-Adapter-只做协议转换" class="headerlink" title="四、Channel Adapter 只做协议转换"></a>四、Channel Adapter 只做协议转换</h2><p>可以先实现 <code>FeishuChannel</code>，由它建立长连接、接收事件并调用统一的 <code>handle_message</code>。这个拆分很重要：飞书 SDK 的事件对象不应该一路渗透到 Agent 代码中。</p>
 <p>可以先把不同平台的消息归一化：</p>
 <figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="meta">@dataclass</span></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">InboundMessage</span>:</span><br><span class="line">    platform: <span class="built_in">str</span></span><br><span class="line">    event_id: <span class="built_in">str</span></span><br><span class="line">    conversation_id: <span class="built_in">str</span></span><br><span class="line">    sender_id: <span class="built_in">str</span></span><br><span class="line">    text: <span class="built_in">str</span></span><br><span class="line">    thread_id: <span class="built_in">str</span> | <span class="literal">None</span> = <span class="literal">None</span></span><br><span class="line">    reply_target: <span class="built_in">str</span> | <span class="literal">None</span> = <span class="literal">None</span></span><br></pre></td></tr></table></figure>
 
@@ -4354,7 +4348,7 @@
 <li>处理平台限流、重试和消息长度限制。</li>
 </ul>
 <p>它不应该负责选择模型、拼 Prompt 或执行工具。否则接入第二个平台时，业务逻辑仍然需要复制。</p>
-<h2 id="五、Gateway-才是消息流的控制中心"><a href="#五、Gateway-才是消息流的控制中心" class="headerlink" title="五、Gateway 才是消息流的控制中心"></a>五、Gateway 才是消息流的控制中心</h2><p>当课程把本地应答模块与 <code>handle_message</code> 连接起来后，系统已经具备最小闭环：</p>
+<h2 id="五、Gateway-才是消息流的控制中心"><a href="#五、Gateway-才是消息流的控制中心" class="headerlink" title="五、Gateway 才是消息流的控制中心"></a>五、Gateway 才是消息流的控制中心</h2><p>把本地应答模块与 <code>handle_message</code> 连接起来后，系统就具备最小闭环：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">飞书消息 → FeishuChannel → handle_message → Agent → 飞书回复</span><br></pre></td></tr></table></figure>
 
 <p>继续演进时，<code>handle_message</code> 不应变成装满所有逻辑的巨型函数。更合理的 Gateway 流程是：</p>
@@ -4372,7 +4366,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">platform + tenant_id + conversation_id + thread_id + user_id</span><br></pre></td></tr></table></figure>
 
 <p>具体是否包含 <code>user_id</code>，取决于产品语义。私聊可以按用户隔离，群聊通常按群或线程共享上下文；如果所有群聊都进入同一个 Agent session，不同团队的内容就可能互相污染。</p>
-<h2 id="六、多-Agent-路由不能只靠关键词"><a href="#六、多-Agent-路由不能只靠关键词" class="headerlink" title="六、多 Agent 路由不能只靠关键词"></a>六、多 Agent 路由不能只靠关键词</h2><p>课程后半段将一个消息通道连接到多个 Agent，并演示按规则或意图进行路由。例如：</p>
+<h2 id="六、多-Agent-路由不能只靠关键词"><a href="#六、多-Agent-路由不能只靠关键词" class="headerlink" title="六、多 Agent 路由不能只靠关键词"></a>六、多 Agent 路由不能只靠关键词</h2><p>一个消息通道可以连接多个 Agent，并按规则或意图进行路由。例如：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">@codex 修复这个报错 → Coding Agent</span><br><span class="line">总结本周群聊         → Summary Agent</span><br><span class="line">查一下报销规则       → Knowledge Agent</span><br></pre></td></tr></table></figure>
 
 <p>可用的路由策略通常分三层：</p>
@@ -4385,7 +4379,7 @@
 </li>
 </ol>
 <p>生产系统不应把所有请求都交给一个 LLM 自由决定去向。涉及写操作、高权限工具或敏感数据时，应优先采用显式路由与权限策略；意图模型只负责在允许的候选集中选择。</p>
-<h2 id="七、Agent-也可以主动向-IM-发消息"><a href="#七、Agent-也可以主动向-IM-发消息" class="headerlink" title="七、Agent 也可以主动向 IM 发消息"></a>七、Agent 也可以主动向 IM 发消息</h2><p>Agent 并不只能在回调中被动回复。课程专门讨论了定时任务和主动推送，例如日报、巡检结果、异步任务完成通知。</p>
+<h2 id="七、Agent-也可以主动向-IM-发消息"><a href="#七、Agent-也可以主动向-IM-发消息" class="headerlink" title="七、Agent 也可以主动向 IM 发消息"></a>七、Agent 也可以主动向 IM 发消息</h2><p>Agent 并不只能在回调中被动回复，还可以通过定时任务和主动推送发送日报、巡检结果或异步任务完成通知。</p>
 <p>主动发送需要满足三个条件：</p>
 <ul>
 <li>平台允许应用主动发消息；</li>
@@ -4406,7 +4400,7 @@
 
 <p>日志应能回答消息在哪一层丢失，而不是只输出“调用失败”。</p>
 <h3 id="6-优雅关闭与恢复"><a href="#6-优雅关闭与恢复" class="headerlink" title="6. 优雅关闭与恢复"></a>6. 优雅关闭与恢复</h3><p>常驻服务需要健康检查、自动重启和优雅关闭。退出时停止接收新任务，等待在途任务完成或持久化，再关闭长连接。未完成任务应能够在重启后恢复，而不是只存在内存中。</p>
-<h2 id="九、一条可执行的实现路线"><a href="#九、一条可执行的实现路线" class="headerlink" title="九、一条可执行的实现路线"></a>九、一条可执行的实现路线</h2><p>课程最后给出了一条很实用的渐进路径，可以整理为五步：</p>
+<h2 id="九、一条可执行的实现路线"><a href="#九、一条可执行的实现路线" class="headerlink" title="九、一条可执行的实现路线"></a>九、一条可执行的实现路线</h2><p>接入过程可以按以下五步渐进推进：</p>
 <h3 id="第一步：单独验证-IM-收发"><a href="#第一步：单独验证-IM-收发" class="headerlink" title="第一步：单独验证 IM 收发"></a>第一步：单独验证 IM 收发</h3><p>暂时不接 LLM，只打印收到的消息并原样回复。先确认应用配置、权限、长连接或回调、目标 ID 都正确。</p>
 <h3 id="第二步：接入最小应答模块"><a href="#第二步：接入最小应答模块" class="headerlink" title="第二步：接入最小应答模块"></a>第二步：接入最小应答模块</h3><p>实现一个接收纯文本、返回纯文本的 Agent 接口。此时重点是消息闭环，不急于加入复杂工具。</p>
 <h3 id="第三步：解耦消息收发与-Agent"><a href="#第三步：解耦消息收发与-Agent" class="headerlink" title="第三步：解耦消息收发与 Agent"></a>第三步：解耦消息收发与 Agent</h3><p>引入标准消息模型、异步任务和统一错误处理，让平台回调不再等待推理完成。</p>
@@ -4427,8 +4421,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">平台协议归 Channel</span><br><span class="line">消息治理归 Gateway</span><br><span class="line">推理与工具归 Agent</span><br></pre></td></tr></table></figure>
 
 <p>先用飞书打通最小收发闭环，再拆分异步任务、会话和路由，最后抽象多平台通道。这条路线既适合课堂实验，也适合逐步演进为团队可用的 Agent 基础设施。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.zhihu.com/xen/market/training/training-video/2043036294981357731/2096187028534834545">知乎知学堂：封装 Gateway 模块，让你的 Agent 和 IM 连通</a></p>
-<p>[cite:2] <a href="https://open.larksuite.com/document/server-docs/event-subscription/overview-of-event-subscription?lang=zh-CN">飞书开放平台：事件订阅概述</a></p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:2] <a href="https://open.larksuite.com/document/server-docs/event-subscription/overview-of-event-subscription?lang=zh-CN">飞书开放平台：事件订阅概述</a></p>
 <p>[cite:3] <a href="https://docs.slack.dev/apis/events-api/">Slack Developer Docs：The Events API</a></p>
 <p>[cite:4] <a href="https://docs.openclaw.ai/concepts/architecture">OpenClaw Docs：Gateway architecture</a></p>
 <p>[cite:5] <a href="https://docs.slack.dev/authentication/verifying-requests-from-slack/">Slack Developer Docs：Verifying requests from Slack</a></p>
@@ -4465,7 +4458,7 @@
     <url>/2026/11/15/%E5%A4%A7%E5%9E%8B%E8%BD%AF%E4%BB%B6%E9%A1%B9%E7%9B%AE%E5%A6%82%E4%BD%95%E7%94%A8AI%E6%8C%81%E7%BB%AD%E8%BF%AD%E4%BB%A3%E4%B8%8E%E9%87%8D%E6%9E%84-%E5%8A%A8%E6%80%81Spec%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E4%B8%8E%E7%89%B9%E5%BE%81%E6%B5%8B%E8%AF%95/</url>
     <content><![CDATA[<p>Coding Agent 能根据一份 Spec 完成首版开发，但大型软件项目真正困难的部分往往从第二次修改才开始。</p>
 <p>需求会继续变化，测试数量会持续增长，历史决策逐渐散落在对话、代码和提交记录里；旧项目还可能没有 Spec、没有测试，甚至没人能解释某段代码为什么存在。如果仍然依赖单次会话里的上下文，Agent 每次都要重新猜测项目状态，改得越快，失控也可能越快。</p>
-<p>这篇文章整理自知乎知学堂课程 <strong>《大型软件项目的 AI 开发与 AI 重构》</strong>。它是《大厂优秀工程师使用 AI Coding 的最新方法与经验》的后续课程，重点不再是如何完成首次开发，而是三个更长期的问题：[cite:1]</p>
+<p>大型软件项目完成首次开发后，还需要处理三个更长期的问题：</p>
 <ol>
 <li>如何让 Spec 和测试跟随项目持续演进；</li>
 <li>如何系统排查包含大模型的业务链路；</li>
@@ -4473,7 +4466,7 @@
 </ol>
 <span id="more"></span>
 
-<h2 id="一、探索式开发与-SpecDD-并不冲突"><a href="#一、探索式开发与-SpecDD-并不冲突" class="headerlink" title="一、探索式开发与 SpecDD 并不冲突"></a>一、探索式开发与 SpecDD 并不冲突</h2><p>课程从一个常见质疑开始：独立开发者或探索型项目只有一句话想法，需求会在开发中不断变化，是否应该跳过 SpecDD，先让 AI 做出原型？</p>
+<h2 id="一、探索式开发与-SpecDD-并不冲突"><a href="#一、探索式开发与-SpecDD-并不冲突" class="headerlink" title="一、探索式开发与 SpecDD 并不冲突"></a>一、探索式开发与 SpecDD 并不冲突</h2><p>一个常见质疑是：独立开发者或探索型项目只有一句话想法，需求会在开发中不断变化，是否应该跳过 SpecDD，先让 AI 做出原型？</p>
 <p>答案不是简单的“应该”或“不应该”，因为这个问题混淆了两件事：</p>
 <ul>
 <li><strong>需求是否已经明确</strong>：决定 Spec 中可以写到什么程度；</li>
@@ -4485,7 +4478,7 @@
 
 <p>探索过程中被证伪的方向也不是无效信息。只要把结论保存下来，它就能防止新会话、其他开发者或另一个 Agent 重复踩坑。</p>
 <p>因此，快速原型与 SpecDD 不是两条互斥路线。真正的区别在于：原型是一次性产物，还是项目认知不断积累的载体。</p>
-<h2 id="二、Git-记录实现事实，Spec-记录设计事实"><a href="#二、Git-记录实现事实，Spec-记录设计事实" class="headerlink" title="二、Git 记录实现事实，Spec 记录设计事实"></a>二、Git 记录实现事实，Spec 记录设计事实</h2><p>课程提出了一个很实用的区分：</p>
+<h2 id="二、Git-记录实现事实，Spec-记录设计事实"><a href="#二、Git-记录实现事实，Spec-记录设计事实" class="headerlink" title="二、Git 记录实现事实，Spec 记录设计事实"></a>二、Git 记录实现事实，Spec 记录设计事实</h2><p>这里需要区分两种记录对象：</p>
 <table>
 <thead>
 <tr>
@@ -4512,7 +4505,7 @@
 
 <p>二者不是替代关系。Spec 没有版本管理，历史决策容易丢失；Git 没有设计上下文，后续参与者只能从代码反推意图。</p>
 <h2 id="三、把-Spec-从静态文档改成状态机"><a href="#三、把-Spec-从静态文档改成状态机" class="headerlink" title="三、把 Spec 从静态文档改成状态机"></a>三、把 Spec 从静态文档改成状态机</h2><p>首次开发时，把 Spec 放进仓库已经足够；进入持续迭代后，还需要让它反映执行状态。</p>
-<p>课程演示了一种简单目录结构：</p>
+<p>可以采用一种简单目录结构：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">spec/</span><br><span class="line">├── planned/</span><br><span class="line">├── developing/</span><br><span class="line">├── implemented/</span><br><span class="line">└── discarded/</span><br></pre></td></tr></table></figure>
 
 <p>一项需求从提出到结束，会沿着状态迁移：</p>
@@ -4539,7 +4532,7 @@
 </ol>
 <p>当项目进入多人协作，仅靠目录就不够了。Spec 仍可作为仓库内的事实来源，但任务认领、评审、责任人和并发冲突通常需要 Git 分支、Issue 或项目管理系统共同处理。</p>
 <h2 id="四、用项目规则约束每一个新会话"><a href="#四、用项目规则约束每一个新会话" class="headerlink" title="四、用项目规则约束每一个新会话"></a>四、用项目规则约束每一个新会话</h2><p>动态目录只保存状态，还需要一套稳定规则告诉 Agent 应该如何使用这些状态。</p>
-<p>课程现场把规则写入项目级说明文件，核心约束包括：</p>
+<p>可以把规则写入项目级说明文件，核心约束包括：</p>
 <figure class="highlight markdown"><table><tr><td class="code"><pre><span class="line"><span class="section">## 项目规则</span></span><br><span class="line"></span><br><span class="line"><span class="bullet">-</span> 所有新功能和需求变更必须更新 Spec。</span><br><span class="line"><span class="bullet">-</span> 开发开始前，将对应 Spec 标记为 Developing。</span><br><span class="line"><span class="bullet">-</span> 功能完成后补充或更新测试。</span><br><span class="line"><span class="bullet">-</span> 任务结束前运行全部历史测试。</span><br><span class="line"><span class="bullet">-</span> Spec 状态变化时维护变更记录。</span><br><span class="line"><span class="bullet">-</span> Bug 修复必须增加可复现该问题的回归测试。</span><br></pre></td></tr></table></figure>
 
 <p>不同 Coding Agent 使用的文件名可能不同。以 Codex 为例，官方支持通过 <code>/init</code> 为项目生成 <code>AGENTS.md</code>，用于保存项目说明和工作约束。[cite:3]</p>
@@ -4560,7 +4553,7 @@
 <li>需要时再追踪历史提交与详细资料。</li>
 </ol>
 <p>信息越多不一定越消耗上下文。没有结构的信息才会迫使 Agent 反复扫描整个仓库。</p>
-<h2 id="六、全量回归不是压力测试"><a href="#六、全量回归不是压力测试" class="headerlink" title="六、全量回归不是压力测试"></a>六、全量回归不是压力测试</h2><p>课程中多次出现两个容易混淆的概念。</p>
+<h2 id="六、全量回归不是压力测试"><a href="#六、全量回归不是压力测试" class="headerlink" title="六、全量回归不是压力测试"></a>六、全量回归不是压力测试</h2><p>这里有两个容易混淆的概念。</p>
 <p><strong>全量回归测试</strong>用于确认本次修改没有破坏既有行为。它关注功能正确性，通常应该成为每项修改的收尾动作。</p>
 <p><strong>压力测试</strong>用于验证特定资源条件和业务流量下的容量、延迟与稳定性。它必须带有明确业务假设，例如并发人数、请求模型、机器配置和可接受延迟。</p>
 <p>二者解决的问题不同：</p>
@@ -4599,11 +4592,11 @@
 </tr>
 </tbody></table>
 <p>让 Agent “做压力测试”而不提供业务规模，往往只能得到任意数字和缺乏意义的脚本。压力测试不是 TDD 的默认组成部分，也不能替代功能回归。</p>
-<h2 id="七、排查-AI-模块，要先画数据链路"><a href="#七、排查-AI-模块，要先画数据链路" class="headerlink" title="七、排查 AI 模块，要先画数据链路"></a>七、排查 AI 模块，要先画数据链路</h2><p>课程沿用了上一节“直播间评论助手”的真实问题：采集和存储中明明存在评论时间，但 AI 助理无法回答“哪个时间段表现更好”。</p>
+<h2 id="七、排查-AI-模块，要先画数据链路"><a href="#七、排查-AI-模块，要先画数据链路" class="headerlink" title="七、排查 AI 模块，要先画数据链路"></a>七、排查 AI 模块，要先画数据链路</h2><p>以“直播间评论助手”为例：采集和存储中明明存在评论时间，但 AI 助理无法回答“哪个时间段表现更好”。</p>
 <p>如果直接修改 Prompt，很容易把问题归咎于模型能力。更可靠的方法是按数据流逐层检查：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">直播间评论</span><br><span class="line">    ↓</span><br><span class="line">采集层：是否取得时间</span><br><span class="line">    ↓</span><br><span class="line">存储层：是否保存时间</span><br><span class="line">    ↓</span><br><span class="line">序列化：是否把时间组装进模型输入</span><br><span class="line">    ↓</span><br><span class="line">Prompt：字段含义是否清楚</span><br><span class="line">    ↓</span><br><span class="line">模型回答</span><br></pre></td></tr></table></figure>
 
-<p>现场排查得到的结果是：</p>
+<p>这个案例的链路排查结果是：</p>
 <table>
 <thead>
 <tr>
@@ -4641,7 +4634,7 @@
 <li>模型输出是否受到路由、工具或后处理影响。</li>
 </ol>
 <p>只有链路完整、输入正确后，才应该讨论模型选择、Prompt 措辞或采样参数。否则所谓“调优”只是在错误层级反复试错。</p>
-<h2 id="八、Skill-的价值是固化非共识流程"><a href="#八、Skill-的价值是固化非共识流程" class="headerlink" title="八、Skill 的价值是固化非共识流程"></a>八、Skill 的价值是固化非共识流程</h2><p>课程使用一个专门的 Agent Skill 排查 AI 模块。它没有替代模型推理，而是强制 Agent 按固定顺序完成链路梳理、Prompt 组成分析、根因定位和修复建议。</p>
+<h2 id="八、Skill-的价值是固化非共识流程"><a href="#八、Skill-的价值是固化非共识流程" class="headerlink" title="八、Skill 的价值是固化非共识流程"></a>八、Skill 的价值是固化非共识流程</h2><p>可以使用专门的 Agent Skill 排查 AI 模块。它不替代模型推理，而是要求 Agent 按固定顺序完成链路梳理、Prompt 组成分析、根因定位和修复建议。</p>
 <p>这揭示了 Skill 的适用边界：</p>
 <ul>
 <li><strong>模型已经广泛掌握的共识方法</strong>：直接使用术语通常就能激活完整知识，例如 TDD、特征测试；</li>
@@ -4652,9 +4645,9 @@
 <p>因此，Skill 不是“更多提示词”，而是可复用的工程程序：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">触发条件</span><br><span class="line">  + 固定分析顺序</span><br><span class="line">  + 领域检查项</span><br><span class="line">  + 工具与脚本</span><br><span class="line">  + 完成标准</span><br></pre></td></tr></table></figure>
 
-<h2 id="九、没有-Spec-和测试的旧项目，先做特征测试"><a href="#九、没有-Spec-和测试的旧项目，先做特征测试" class="headerlink" title="九、没有 Spec 和测试的旧项目，先做特征测试"></a>九、没有 Spec 和测试的旧项目，先做特征测试</h2><p>课程最后处理了最棘手的场景：一个线上运行的遗留项目，只有源代码，没有可靠文档和测试，现在需要更换语言或整体重构。</p>
+<h2 id="九、没有-Spec-和测试的旧项目，先做特征测试"><a href="#九、没有-Spec-和测试的旧项目，先做特征测试" class="headerlink" title="九、没有 Spec 和测试的旧项目，先做特征测试"></a>九、没有 Spec 和测试的旧项目，先做特征测试</h2><p>一个更棘手的场景是：线上运行的遗留项目只有源代码，没有可靠文档和测试，现在需要更换语言或整体重构。</p>
 <p>直接让 Agent “阅读旧代码并重写”存在一个根本问题：无法证明新实现保留了旧系统的关键行为。</p>
-<p>课程建议先做 <strong>特征测试（Characterization Test）</strong>。它不是先判断旧行为是否合理，而是先捕获系统当前实际表现，把这些表现变成可执行基线：</p>
+<p>可以先做 <strong>特征测试（Characterization Test）</strong>。它不是先判断旧行为是否合理，而是先捕获系统当前实际表现，把这些表现变成可执行基线：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">扫描现有代码和入口</span><br><span class="line">    ↓</span><br><span class="line">识别角色、场景与关键行为</span><br><span class="line">    ↓</span><br><span class="line">为当前行为编写特征测试</span><br><span class="line">    ↓</span><br><span class="line">从测试反推功能清单和 Spec</span><br><span class="line">    ↓</span><br><span class="line">以测试约束新实现</span><br><span class="line">    ↓</span><br><span class="line">对比新旧系统并逐步切换</span><br></pre></td></tr></table></figure>
 
 <p>Michael Feathers 将缺少自动化测试的代码视为遗留代码的一种关键特征；相关工程实践把特征测试用于固定系统“现在做什么”，以便在修改结构时及时发现行为变化。[cite:6]</p>
@@ -4681,7 +4674,7 @@
 <h3 id="2-它可能保留历史缺陷"><a href="#2-它可能保留历史缺陷" class="headerlink" title="2. 它可能保留历史缺陷"></a>2. 它可能保留历史缺陷</h3><p>先复刻行为，再修复缺陷，通常比同时改变结构和语义更容易定位问题。已知缺陷应该明确标记，在新旧行为一致后单独建立修复 Spec 和测试。</p>
 <h3 id="3-它要求能够观察旧系统"><a href="#3-它要求能够观察旧系统" class="headerlink" title="3. 它要求能够观察旧系统"></a>3. 它要求能够观察旧系统</h3><p>特征测试不是逆向破解。它假设团队拥有源代码或可合法观察的系统接口，并能够运行旧实现、构造输入和读取输出。</p>
 <h3 id="4-它不支持“大爆炸式”替换"><a href="#4-它不支持“大爆炸式”替换" class="headerlink" title="4. 它不支持“大爆炸式”替换"></a>4. 它不支持“大爆炸式”替换</h3><p>真正的系统级重构不应先删除旧代码，再等待新代码一次完成。更稳妥的做法是让 V1 与 V2 并行存在，持续比较关键行为，逐步切换流量，确认稳定后再下线旧版本。Martin Fowler 对 Strangler Fig 的描述同样强调以渐进方式替代遗留系统，而不是一次性整体切换。[cite:7]</p>
-<h2 id="十一、一套可执行的持续迭代流程"><a href="#十一、一套可执行的持续迭代流程" class="headerlink" title="十一、一套可执行的持续迭代流程"></a>十一、一套可执行的持续迭代流程</h2><p>结合课程演示，可以把大型 AI Coding 项目的日常工作整理为以下闭环。</p>
+<h2 id="十一、一套可执行的持续迭代流程"><a href="#十一、一套可执行的持续迭代流程" class="headerlink" title="十一、一套可执行的持续迭代流程"></a>十一、一套可执行的持续迭代流程</h2><p>大型 AI Coding 项目的日常工作可以整理为以下闭环。</p>
 <h3 id="新需求"><a href="#新需求" class="headerlink" title="新需求"></a>新需求</h3><figure class="highlight text"><table><tr><td class="code"><pre><span class="line">原始想法</span><br><span class="line">  → Plan 模式澄清</span><br><span class="line">  → 新建或更新 Spec</span><br><span class="line">  → 标记 Developing</span><br><span class="line">  → 派生测试</span><br><span class="line">  → 实现</span><br><span class="line">  → 全量回归</span><br><span class="line">  → 真实验收</span><br><span class="line">  → 标记 Implemented</span><br><span class="line">  → 提交 Git</span><br></pre></td></tr></table></figure>
 
 <h3 id="Bug-修复"><a href="#Bug-修复" class="headerlink" title="Bug 修复"></a>Bug 修复</h3><figure class="highlight text"><table><tr><td class="code"><pre><span class="line">复现问题</span><br><span class="line">  → 沿数据链路定位根因</span><br><span class="line">  → 增加失败测试</span><br><span class="line">  → 修改实现</span><br><span class="line">  → 运行定向测试</span><br><span class="line">  → 运行全量回归</span><br><span class="line">  → 更新 Spec 与变更记录</span><br></pre></td></tr></table></figure>
@@ -4703,8 +4696,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">需求与问题</span><br><span class="line">    ↓</span><br><span class="line">动态 Spec</span><br><span class="line">    ↓</span><br><span class="line">实现与测试</span><br><span class="line">    ↓</span><br><span class="line">真实运行反馈</span><br><span class="line">    ↓</span><br><span class="line">更新规则、Spec 与回归基线</span><br><span class="line">    └─────────────── 回到下一轮</span><br></pre></td></tr></table></figure>
 
 <p>当 Coding Agent 的生成能力越来越强，工程质量更依赖人能否定义状态、建立证据并管理变化。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.zhihu.com/xen/market/training/training-video/2043036294981357731/2045902563904599982">知乎知学堂：大型软件项目的 AI 开发与 AI 重构</a></p>
-<p>[cite:2] <a href="https://git-scm.com/docs/user-manual/2.48.0">Git User Manual：Understanding History</a></p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:2] <a href="https://git-scm.com/docs/user-manual/2.48.0">Git User Manual：Understanding History</a></p>
 <p>[cite:3] <a href="https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan">OpenAI Help Center：Using Codex with your ChatGPT plan</a></p>
 <p>[cite:4] <a href="https://agentskills.io/specification">Agent Skills：Specification</a></p>
 <p>[cite:5] <a href="https://github.com/openai/skills/blob/main/skills/.system/skill-creator/SKILL.md">OpenAI Skills：Skill Creator</a></p>
@@ -4881,7 +4873,7 @@
     <url>/2026/11/01/%E9%9B%85%E6%80%9D%E5%8F%A3%E8%AF%AD%E4%BB%8E6%E5%88%86%E5%88%B07%E5%88%86/</url>
     <content><![CDATA[<p>有些考生第一次拿到雅思口语 6.5，一个月后再考变成 6，再过一段时间还是 6.5。投入了更多时间，成绩却始终没有突破。</p>
 <p>问题可能不是“不够努力”，而是没有判断清楚自己究竟卡在哪里。</p>
-<p>Keith 在 <strong>IELTS Speaking from 6 to 7: Why you are stuck at Band 6</strong> 中提出了一个很实用的诊断模型：雅思分数不是几个孤立的点，而是一个个有宽度的区间。同样拿到 6 分的两个人，真实水平可能处在这个区间的两端，需要采用完全不同的学习策略。[cite:1][cite:2]</p>
+<p>可以用一个诊断模型理解提分路径：雅思分数不是几个孤立的点，而是一个个有宽度的区间。同样拿到 6 分的两个人，真实水平可能处在这个区间的两端，需要采用完全不同的学习策略。</p>
 <span id="more"></span>
 
 <h2 id="分数是区间，不是一个点"><a href="#分数是区间，不是一个点" class="headerlink" title="分数是区间，不是一个点"></a>分数是区间，不是一个点</h2><p>很多人会把雅思分数理解成一条刻度线：</p>
@@ -4915,7 +4907,7 @@
 </ul>
 <p>考官打断回答不一定意味着表现不好，也可能只是需要控制考试节奏。Part 2 没有说满两分钟，则说明对题卡组织和计时练习还不熟悉。</p>
 <p>这类考生仍然需要提升语言，但复习重点应该更多地转向考试结构、限时表达和模拟练习。</p>
-<h2 id="路径一：先提高真实口语能力"><a href="#路径一：先提高真实口语能力" class="headerlink" title="路径一：先提高真实口语能力"></a>路径一：先提高真实口语能力</h2><p>如果处在 Band 6 的底部，Keith 给出的建议非常直接：<strong>暂时停止刷雅思题，用大约两个月学习通用英语。</strong></p>
+<h2 id="路径一：先提高真实口语能力"><a href="#路径一：先提高真实口语能力" class="headerlink" title="路径一：先提高真实口语能力"></a>路径一：先提高真实口语能力</h2><p>如果处在 Band 6 的底部，可以先调整学习重心：<strong>暂时停止刷雅思题，用大约两个月学习通用英语。</strong></p>
 <p>这不是停止学习，而是暂时离开分数压力，把注意力重新放回英语本身。只练雅思题，就像足球运动员只练射门，却不练传球、带球、跑位和临场反应。熟悉题目不等于真正提高了交流能力。</p>
 <h3 id="减少工具，而不是不断收集工具"><a href="#减少工具，而不是不断收集工具" class="headerlink" title="减少工具，而不是不断收集工具"></a>减少工具，而不是不断收集工具</h3><p>常见误区是同时使用十几本书、多个网站和大量 App，最后时间都花在寻找资源、切换平台和比较课程上。</p>
 <p>更有效的做法是只保留一两个主要工具：</p>
@@ -4925,7 +4917,7 @@
 <li>一个带字幕、查词和生词收藏功能的视频工具；</li>
 <li>一个稳定的口语练习渠道。</li>
 </ul>
-<p>视频中推荐的具体应用可能随着时间变化，但选择工具的原则没有变：它应该让人能够在真实语境中听到表达、理解含义、保存内容并立即练习，而不是不断把注意力带到新的推荐页面。</p>
+<p>具体应用可能随着时间变化，但选择工具的原则没有变：它应该让人能够在真实语境中听到表达、理解含义、保存内容并立即练习，而不是不断把注意力带到新的推荐页面。</p>
 <h3 id="用固定线索建立学习习惯"><a href="#用固定线索建立学习习惯" class="headerlink" title="用固定线索建立学习习惯"></a>用固定线索建立学习习惯</h3><p>学习习惯需要一个清晰的触发线索，可以是时间，也可以是地点：</p>
 <ul>
 <li>每天早餐后练习 30 分钟；</li>
@@ -4934,7 +4926,7 @@
 </ul>
 <p>重点不在于某一天学了多久，而在于能否稳定重复。语言能力来自长期积累，规律、耐心和持续性比偶尔进行一次长时间突击更重要。</p>
 <p>同时，学习内容应该尽量与个人兴趣相关。喜欢科技、电影或旅行，就围绕这些内容听、读和表达。越愿意主动接触，练习越容易持续。</p>
-<h3 id="用“冰箱练习法”提高流利度"><a href="#用“冰箱练习法”提高流利度" class="headerlink" title="用“冰箱练习法”提高流利度"></a>用“冰箱练习法”提高流利度</h3><p>视频介绍了一种来自记忆游戏的练习方法，可以称为 <strong>Fridge Technique</strong>。</p>
+<h3 id="用“冰箱练习法”提高流利度"><a href="#用“冰箱练习法”提高流利度" class="headerlink" title="用“冰箱练习法”提高流利度"></a>用“冰箱练习法”提高流利度</h3><p>一种来自记忆游戏的练习方法，可以称为 <strong>Fridge Technique</strong>。</p>
 <p>传统游戏会不断重复并增加冰箱里的物品：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">In my fridge, there is a bottle of milk.</span><br><span class="line"></span><br><span class="line">In my fridge, there is a bottle of milk and a slice of cheese.</span><br><span class="line"></span><br><span class="line">In my fridge, there is a bottle of milk, a slice of cheese and some mustard.</span><br></pre></td></tr></table></figure>
 
@@ -4952,7 +4944,7 @@
 <li>通过重复降低提取词汇和句型的负担。</li>
 </ol>
 <h3 id="用-Listen、Repeat、Use-激活词汇"><a href="#用-Listen、Repeat、Use-激活词汇" class="headerlink" title="用 Listen、Repeat、Use 激活词汇"></a>用 Listen、Repeat、Use 激活词汇</h3><p>认识一个单词，不代表能在对话中使用它。阅读和听力属于输入能力，口语则要求在有限时间内主动提取语言。</p>
-<p>视频给出的词汇练习循环很简单：</p>
+<p>词汇练习可以采用一个简单循环：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Listen → Repeat → Use</span><br></pre></td></tr></table></figure>
 
 <p>具体可以这样执行：</p>
@@ -5058,9 +5050,7 @@
 <h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>从雅思口语 6 分到 7 分，最重要的不是找到更多资料，而是做出正确诊断。</p>
 <p>处在 Band 6 底部时，应暂时放下刷题，通过规律学习、真实输入、重复模仿、主动使用和互动交流提升整体口语能力。处在 Band 6 顶部时，则应集中理解考试结构，进行限时模拟，并针对三个部分练习不同的回答策略。</p>
 <p>分数只是结果。真正需要提升的是四项可观察的能力：能否持续表达，能否灵活选词，能否较准确地使用多样句型，以及能否让对方轻松听懂。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.bilibili.com/video/BV1fK421C7yr/?p=54">Bilibili：IELTS Speaking from 6 to 7，第 54 集</a></p>
-<p>[cite:2] <a href="https://www.youtube.com/watch?v=DUbkdsSK6kk">English Speaking Success：IELTS Speaking from 6 to 7: Why you are stuck at Band 6</a></p>
-<p>[cite:3] <a href="https://ielts.org/news-and-insights/differences-between-ielts-6-and-7-for-productive-skills">IELTS：Differences between IELTS 6 and 7 for productive skills</a></p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:3] <a href="https://ielts.org/news-and-insights/differences-between-ielts-6-and-7-for-productive-skills">IELTS：Differences between IELTS 6 and 7 for productive skills</a></p>
 <p>[cite:4] <a href="https://takeielts.britishcouncil.org/results/how-is-ielts-assessed">British Council：IELTS Assessment Criteria &amp; Band Score Descriptors</a></p>
 ]]></content>
       <categories>
@@ -5076,7 +5066,7 @@
     <title>雅思口语 News 话题：词汇、习语与 Part 2 答题框架</title>
     <url>/2026/11/02/%E9%9B%85%E6%80%9D%E5%8F%A3%E8%AF%ADNews%E8%AF%9D%E9%A2%98/</url>
     <content><![CDATA[<p><code>News</code> 是雅思口语中很常见的主题。题目既可能讨论电视、报纸和社交媒体中的国内外新闻，也可能只是询问家人、朋友之间的个人消息。</p>
-<p>这篇文章整理自 Keith 的直播课 <strong>IELTS Speaking Practice: Topic of THE NEWS</strong>。课程从基础词汇开始，经过真实对话、问题练习和习语讲解，最后用一道 Part 2 题目展示如何在两分钟内讲清楚一条坏消息。[cite:1][cite:2][cite:3]</p>
+<p>本文从基础词汇开始，通过对话、问题练习和习语讲解，最后用一道 Part 2 题目说明如何在两分钟内讲清楚一条坏消息。[cite:3]</p>
 <span id="more"></span>
 
 <h2 id="一、先避开最常见的语法错误"><a href="#一、先避开最常见的语法错误" class="headerlink" title="一、先避开最常见的语法错误"></a>一、先避开最常见的语法错误</h2><p><code>news</code> 是不可数名词，不能说：</p>
@@ -5267,10 +5257,10 @@
 <p>示例：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">I think it is useful to follow important news because it helps people</span><br><span class="line">understand decisions that may affect their lives. For example, during</span><br><span class="line">a public emergency, reliable updates can influence how people travel</span><br><span class="line">or work. That said, constantly chasing every headline can be stressful,</span><br><span class="line">so it is better to choose a few trustworthy sources.</span><br></pre></td></tr></table></figure>
 
-<h2 id="八、Part-2：怎样讲述一条坏消息"><a href="#八、Part-2：怎样讲述一条坏消息" class="headerlink" title="八、Part 2：怎样讲述一条坏消息"></a>八、Part 2：怎样讲述一条坏消息</h2><p>课程中的示例题目是：</p>
+<h2 id="八、Part-2：怎样讲述一条坏消息"><a href="#八、Part-2：怎样讲述一条坏消息" class="headerlink" title="八、Part 2：怎样讲述一条坏消息"></a>八、Part 2：怎样讲述一条坏消息</h2><p>可以用下面的题目练习：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Describe a time when you received bad news.</span><br></pre></td></tr></table></figure>
 
-<h3 id="选材不要过度消耗情绪"><a href="#选材不要过度消耗情绪" class="headerlink" title="选材不要过度消耗情绪"></a>选材不要过度消耗情绪</h3><p>Keith 特别提醒，不必选择亲人去世等会让自己在考场上真正崩溃的经历。雅思评估的是语言表现，不是故事有多悲惨。</p>
+<h3 id="选材不要过度消耗情绪"><a href="#选材不要过度消耗情绪" class="headerlink" title="选材不要过度消耗情绪"></a>选材不要过度消耗情绪</h3><p>不必选择亲人去世等会让自己在考场上真正崩溃的经历。雅思评估的是语言表现，不是故事有多悲惨。</p>
 <p>可以选择程度适中的坏消息：</p>
 <ul>
 <li>一次旅行被取消；</li>
@@ -5280,7 +5270,7 @@
 <li>计划因为天气或交通中断。</li>
 </ul>
 <p>故事不必惊天动地，甚至可以合理虚构。关键是让自己能够稳定、清楚地讲完。</p>
-<h3 id="两分钟回答框架"><a href="#两分钟回答框架" class="headerlink" title="两分钟回答框架"></a>两分钟回答框架</h3><p>课程中的示例讲述了一次酒店旅行被取消的经历，可以整理为五步：</p>
+<h3 id="两分钟回答框架"><a href="#两分钟回答框架" class="headerlink" title="两分钟回答框架"></a>两分钟回答框架</h3><p>以一次酒店旅行被取消的经历为例，可以整理为五步：</p>
 <table>
 <thead>
 <tr>
@@ -5323,7 +5313,7 @@
 <li>有余力时补一个习语或搭配。</li>
 </ol>
 <p>停下来组织想法是正常的 <code>pause</code>；不断用 <code>um</code>、<code>er</code> 搜索单词则属于影响流利度的 <code>hesitation</code>。[cite:3]</p>
-<h2 id="九、把课堂内容变成真正的口语能力"><a href="#九、把课堂内容变成真正的口语能力" class="headerlink" title="九、把课堂内容变成真正的口语能力"></a>九、把课堂内容变成真正的口语能力</h2><p>Keith 建议不要先把答案写成完美文章。书面答案容易过于正式，读出来像一本书，而不是自然对话。</p>
+<h2 id="九、把课堂内容变成真正的口语能力"><a href="#九、把课堂内容变成真正的口语能力" class="headerlink" title="九、把课堂内容变成真正的口语能力"></a>九、把课堂内容变成真正的口语能力</h2><p>练习时不要先把答案写成完美文章。书面答案容易过于正式，读出来像一本书，而不是自然对话。</p>
 <p>更有效的练习顺序是：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Speak → Record → Listen → Write → Improve → Speak again</span><br></pre></td></tr></table></figure>
 
@@ -5360,9 +5350,7 @@
 <h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>News 话题的难点并不是缺少生僻词，而是把基础词汇、自然搭配和清晰结构组合起来。</p>
 <p>先掌握 <code>news</code> 的不可数用法，再建立人物、机构、报道动作和新闻类型的词汇网络。回答观点题时，用“立场、原因、例子、限定”展开；回答 Part 2 时，用“背景、期待、坏消息、应对、结果与感受”组织故事。</p>
 <p>当这些表达能够脱离笔记自然说出来时，它们才真正成为口语能力。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.bilibili.com/video/BV1fK421C7yr/?p=53">Bilibili：IELTS Speaking Practice，第 53 集</a></p>
-<p>[cite:2] <a href="https://www.youtube.com/watch?v=YaYBqzjM_vE">English Speaking Success：IELTS Speaking Practice: Topic of THE NEWS</a></p>
-<p>[cite:3] <a href="https://keithspeakingacademy.com/how-to-talk-about-news-in-ielts-speaking/">Keith Speaking Academy：IELTS Speaking Lesson about News</a></p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:3] <a href="https://keithspeakingacademy.com/how-to-talk-about-news-in-ielts-speaking/">Keith Speaking Academy：IELTS Speaking Lesson about News</a></p>
 <p>[cite:4] <a href="https://takeielts.britishcouncil.org/take-ielts/prepare/free-ielts-english-practice-tests/speaking">British Council：Preparing for your IELTS Speaking test</a></p>
 <p>[cite:5] <a href="https://takeielts.britishcouncil.org/results/how-is-ielts-assessed">British Council：IELTS Speaking Assessment Criteria</a></p>
 ]]></content>
@@ -5380,7 +5368,7 @@
     <title>雅思口语高分短语动词：15 个让表达更自然的 Phrasal Verbs</title>
     <url>/2026/11/02/%E9%9B%85%E6%80%9D%E5%8F%A3%E8%AF%AD%E9%AB%98%E5%88%86%E7%9F%AD%E8%AF%AD%E5%8A%A8%E8%AF%8D-15%E4%B8%AA%E8%AE%A9%E8%A1%A8%E8%BE%BE%E6%9B%B4%E8%87%AA%E7%84%B6%E7%9A%84Phrasal-Verbs/</url>
     <content><![CDATA[<p>短语动词经常出现在自然口语中。与其在考场上刻意塞入生僻单词，不如掌握一小批含义明确、搭配正确、能够自然说出口的 <code>phrasal verbs</code>。</p>
-<p>这篇文章整理自 Keith 的课程 <strong>15 Phrasal Verbs to Impress Your IELTS Examiner</strong>。课程先解释短语动词的含义、语序和发音，再按照雅思口语 Part 1、Part 2 和 Part 3 的常见题型介绍 15 个实用表达。[cite:1][cite:2][cite:3]</p>
+<p>本文先解释短语动词的含义、语序和发音，再按照雅思口语 Part 1、Part 2 和 Part 3 的常见题型介绍 15 个实用表达。[cite:2]</p>
 <span id="more"></span>
 
 <h2 id="一、短语动词为什么有助于雅思口语"><a href="#一、短语动词为什么有助于雅思口语" class="headerlink" title="一、短语动词为什么有助于雅思口语"></a>一、短语动词为什么有助于雅思口语</h2><p>短语动词通常由一个动词和一个或多个小品词组成：</p>
@@ -5415,7 +5403,7 @@
 <h3 id="3-练习自然连读"><a href="#3-练习自然连读" class="headerlink" title="3. 练习自然连读"></a>3. 练习自然连读</h3><p>很多短语动词的动词以辅音结尾，小品词以元音开头，说话时会自然连接：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">sit_up</span><br><span class="line">speak_up</span><br><span class="line">look_it_up</span><br><span class="line">run_up_against</span><br></pre></td></tr></table></figure>
 
-<p>不要为了“读清每个单词”而逐词停顿。Keith 在课程中反复示范了连读，因为短语动词不仅能展示词汇范围，也能展示语流和发音控制。[cite:2][cite:3]</p>
+<p>不要为了“读清每个单词”而逐词停顿。练习时应注意连读，因为短语动词不仅能展示词汇范围，也能展示语流和发音控制。[cite:2]</p>
 <h2 id="三、Part-1：工作、学习与爱好"><a href="#三、Part-1：工作、学习与爱好" class="headerlink" title="三、Part 1：工作、学习与爱好"></a>三、Part 1：工作、学习与爱好</h2><p>Part 1 讨论个人经历和熟悉话题，回答应该直接、自然。这四个表达适合工作、学习、技能与休闲活动。</p>
 <h3 id="1-Knuckle-down"><a href="#1-Knuckle-down" class="headerlink" title="1. Knuckle down"></a>1. Knuckle down</h3><p><strong>含义</strong>：开始认真工作或学习。</p>
 <p><strong>结构</strong>：不可分。</p>
@@ -5574,15 +5562,15 @@
 
 <p>学习每个短语动词时，应记录它是否可分，而不是临场猜测。</p>
 <h3 id="错误四：只会识别，不会使用"><a href="#错误四：只会识别，不会使用" class="headerlink" title="错误四：只会识别，不会使用"></a>错误四：只会识别，不会使用</h3><p>看懂 <code>brush up on</code> 不代表能在考场上主动说出来。每个表达至少需要完成三步：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">理解课程例句</span><br><span class="line">→ 替换成自己的信息</span><br><span class="line">→ 在完整答案中重复使用</span><br></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">理解例句</span><br><span class="line">→ 替换成自己的信息</span><br><span class="line">→ 在完整答案中重复使用</span><br></pre></td></tr></table></figure>
 
-<h2 id="九、分批练习，而不是一次背完"><a href="#九、分批练习，而不是一次背完" class="headerlink" title="九、分批练习，而不是一次背完"></a>九、分批练习，而不是一次背完</h2><p>Keith 在课程中建议不要一次记几十个短语动词。更可行的方式是每次学习五个，并在语境中反复练习。[cite:2][cite:3]</p>
+<h2 id="九、分批练习，而不是一次背完"><a href="#九、分批练习，而不是一次背完" class="headerlink" title="九、分批练习，而不是一次背完"></a>九、分批练习，而不是一次背完</h2><p>不要一次记几十个短语动词。更可行的方式是每次学习五个，并在语境中反复练习。[cite:2]</p>
 <p>可以把这 15 个表达分成三组：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">第 1 组：knuckle down / get round to / while away / brush up on / stumble upon</span><br><span class="line"></span><br><span class="line">第 2 组：bump into / turn out / bank on / be in for / pan out</span><br><span class="line"></span><br><span class="line">第 3 组：run up against / mull over / figure out / get on with / buckle down</span><br></pre></td></tr></table></figure>
 
 <p>每组按照下面的方法训练：</p>
 <ol>
-<li>听课程原句，标记连读和重音。</li>
+<li>听例句音频，标记连读和重音。</li>
 <li>每个表达写一个与自己有关的句子。</li>
 <li>判断表达能否拆分，并用 <code>it</code> 再造一个句子。</li>
 <li>选择一道 Part 1、Part 2 或 Part 3 题目完成录音。</li>
@@ -5598,9 +5586,7 @@
 </ul>
 <p>但短语动词并不是提分捷径。词义、搭配、宾语位置和语境只要有一项错误，表达就会显得生硬。</p>
 <p>最稳妥的练习方式是：每次选择五个表达，放进自己的经历和常见题型中，录音、回听并重复使用。能够自然说出五个准确的短语动词，远比勉强背下五十个更有价值。</p>
-<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:1] <a href="https://www.bilibili.com/video/BV1fK421C7yr/?p=52">Bilibili：15 Phrasal verbs to impress（第 52 集）</a></p>
-<p>[cite:2] <a href="https://keithspeakingacademy.com/15-ielts-phrasal-verbs-speaking-lesson/">Keith Speaking Academy：15 Phrasal Verbs to Impress the IELTS Examiner</a></p>
-<p>[cite:3] <a href="https://eng.lish.video/watch/EnglishSpeakingSuccess/en/bwsrXgaYNkE">English Speaking Success：课程英文逐字稿</a></p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><p>[cite:2] <a href="https://keithspeakingacademy.com/15-ielts-phrasal-verbs-speaking-lesson/">Keith Speaking Academy：15 Phrasal Verbs to Impress the IELTS Examiner</a></p>
 <p>[cite:4] <a href="https://ielts.org/news-and-insights/how-to-use-idioms-in-the-ielts-speaking-test">IELTS.org：How to Use Idioms in the IELTS Speaking Test</a></p>
 <p>[cite:5] <a href="https://dictionary.cambridge.org/grammar/british-grammar/phrasal-verbs-and-multi-word-verbs">Cambridge Dictionary：Phrasal Verbs and Multi-word Verbs</a></p>
 <p>[cite:6] <a href="https://takeielts.britishcouncil.org/blog/best-phrasal-verbs-with-examples-key-vocabulary-for-ielts">British Council：Best Phrasal Verbs with Examples for IELTS</a></p>
